@@ -5,6 +5,11 @@ const MAX_HEALTH = 8;
 const ENEMY_DAMAGE = 4;
 const UPGRADE_COST = 2;
 const UPGRADED_LIGHT = 7;
+const OIL_LIGHT = 2;
+const EQUIPMENT = {
+  hook: { name: "Крюк", detail: "Короткий спуск из штольни за 1 свет" },
+  oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
+};
 
 const prologue = {
   title: "Северный тракт",
@@ -76,7 +81,9 @@ function freshRun(message = "Фонарь полон. Доберитесь до 
     recovered: false,
     carriedRope: false,
     storedRope: false,
-    hook: false,
+    hookCrafted: false,
+    equipment: null,
+    oilUsed: false,
     resolved: new Set(),
     battle: null,
     previousPoint: null,
@@ -99,8 +106,12 @@ function hasLens() {
   return state.maxLight === UPGRADED_LIGHT;
 }
 
+function hookEquipped() {
+  return state.equipment === "hook";
+}
+
 function hasRopeAt(point) {
-  return point?.rope && !state.hook && !state.storedRope;
+  return point?.rope && !state.hookCrafted && !state.storedRope;
 }
 
 function expeditionLoot() {
@@ -120,7 +131,7 @@ function links(point, map = currentMap()) {
 }
 
 function routeBlocked(from, to, descent) {
-  if (descent) return !state.hook;
+  if (descent) return !hookEquipped();
   return state.view === "prologue" && from === "rubble" && to === "camp" && !state.resolved.has("rubble");
 }
 
@@ -256,6 +267,7 @@ function startExpedition() {
   if (state.view !== "world") return;
   state.region = state.selected;
   state.view = "region";
+  state.oilUsed = false;
   state.point = currentMap().start;
   state.previousPoint = null;
   chooseNextPoint();
@@ -316,10 +328,28 @@ function applyUpgrade() {
 }
 
 function craftHook() {
-  if (state.view !== "camp" || !state.storedRope || state.hook) return;
+  if (state.view !== "camp" || !state.storedRope || state.hookCrafted) return;
   state.storedRope = false;
-  state.hook = true;
-  log("Крюк готов. Из штольни теперь можно спуститься к выходу за один свет.");
+  state.hookCrafted = true;
+  state.equipment = "hook";
+  log("Крюк собран и экипирован. Теперь в лагере можно выбрать снаряжение для вылазки.");
+}
+
+function equip(item) {
+  if (state.view !== "camp" || !state.hookCrafted || !Object.hasOwn(EQUIPMENT, item)) return;
+  state.equipment = item;
+}
+
+function canUseOil() {
+  return state.view === "region" && state.equipment === "oil" && !state.oilUsed && state.light < state.maxLight;
+}
+
+function useOil() {
+  if (!canUseOil()) return;
+  const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
+  state.light += restored;
+  state.oilUsed = true;
+  log(`Вы долили масло в фонарь. Свет +${restored}.`);
 }
 
 function select(value) {
@@ -340,7 +370,7 @@ const actions = {
   world: () => {
     if (state.view !== "camp") return;
     state.view = "world";
-    state.selected = hasLens() && !state.hook ? "quarry" : state.region;
+    state.selected = hasLens() && !state.hookCrafted ? "quarry" : state.region;
   },
   enter: startExpedition,
   return: finishExpedition,
@@ -349,6 +379,8 @@ const actions = {
   },
   upgrade: applyUpgrade,
   craft: craftHook,
+  equip,
+  oil: useOil,
   reset: () => {
     if (window.confirm("Начать заново? Прогресс текущего прохождения сбросится.")) {
       state = freshRun();
@@ -356,8 +388,9 @@ const actions = {
   }
 };
 
-function button(label, action, { detail = "", value = "", primary = false, disabled = false } = {}) {
-  return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${action}" data-value="${value}"${disabled ? " disabled" : ""}>
+function button(label, action, { detail = "", value = "", primary = false, disabled = false, pressed } = {}) {
+  const pressedAttribute = pressed === undefined ? "" : ` aria-pressed="${pressed}"`;
+  return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${action}" data-value="${value}"${pressedAttribute}${disabled ? " disabled" : ""}>
     <span>${label}</span>${detail ? `<small>${detail}</small>` : ""}
   </button>`;
 }
@@ -385,7 +418,7 @@ function describeMap() {
     const loot = expeditionLoot();
     rows.push(["Добыча на руках", loot || "Пусто", loot ? "good" : ""]);
     if (point.rope) {
-      rows.push(["Короткий спуск к выходу", state.hook ? "1 свет" : "Нужен крюк", state.hook ? "good" : ""]);
+      rows.push(hookEquipped() ? ["Короткий спуск к выходу", "1 свет", "good"] : ["Короткий спуск к выходу", "Нужен крюк"]);
       if (current && !resolved) {
         const total = 1 + back.light;
         rows.push(["Сбор и путь к выходу", `${total} света`, total > state.light ? "danger" : ""]);
@@ -432,13 +465,16 @@ function describeMap() {
 
 function describeCamp() {
   const openMap = button("Открыть глобальную карту", "world", { primary: true });
-  if (state.hook) {
+  if (state.hookCrafted) {
+    const choices = Object.entries(EQUIPMENT).map(([value, item]) =>
+      button(item.name, "equip", { detail: item.detail, value, pressed: state.equipment === value })
+    ).join("");
     return {
-      label: "Снаряжение готово",
-      title: "Крюк",
-      text: "На карте Седого карьера открыт короткий спуск из штольни к выходу. На обратном пути он сэкономит два света.",
-      rows: [["Короткий спуск", "1 свет", "good"], ["Металл на складе", state.metal]],
-      buttons: [openMap]
+      label: "Подготовка к вылазке",
+      title: "Снаряжение",
+      text: "Возьмите один предмет на вылазку.",
+      rows: [["Металл на складе", state.metal]],
+      buttons: [`<div class="equipment-options" role="group" aria-label="Выбор снаряжения">${choices}</div>`, openMap]
     };
   }
   if (state.storedRope) {
@@ -481,7 +517,9 @@ function describeWorld() {
   const region = regions[state.selected];
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
-    rows.push(state.hook ? ["Спуск из штольни", "Открыт", "good"] : ["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
+    if (hookEquipped()) rows.push(["Спуск из штольни", "Открыт", "good"]);
+    else if (state.hookCrafted) rows.push(["Спуск из штольни", "Нужен крюк"]);
+    else rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
   }
   return {
     label: "Регион",
@@ -512,11 +550,18 @@ function describeBattle() {
 }
 
 function renderLight() {
+  let oil = "";
+  if (state.view === "region" && state.equipment === "oil") {
+    const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
+    const detail = state.oilUsed ? "Пусто" : restored ? `Свет +${restored}` : "Фонарь полон";
+    oil = button("Долить масло", "oil", { detail, disabled: !canUseOil() });
+  }
   return `<div class="light-card">
     <div class="light-caption"><span>Запас фонаря</span><strong>${state.light} / ${state.maxLight}</strong></div>
     <div class="light-track" aria-hidden="true">${Array.from({ length: state.maxLight }, (_, i) =>
       `<span class="${i < state.light ? "lit" : ""}${i >= BASE_LIGHT ? " extra" : ""}"></span>`
     ).join("")}</div>
+    ${oil}
   </div>`;
 }
 
@@ -526,6 +571,9 @@ function renderDetails() {
   else if (state.view === "camp") details = describeCamp();
   else if (state.view === "world") details = describeWorld();
   else details = describeMap();
+  if (state.equipment && (state.view === "world" || state.view === "region")) {
+    details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
+  }
   elements.details.innerHTML = `<div class="kicker">${details.label}</div>
     <h2>${details.title}</h2><p class="description">${details.text}</p>
     <ul class="status-list">${details.rows.map(statusRow).join("")}</ul>
@@ -535,9 +583,9 @@ function renderDetails() {
 
 function renderHeader() {
   const stage = state.view === "prologue" ? 0 : hasLens() ? 3 : state.recovered ? 2 : 1;
-  elements.chapters.innerHTML = ["Пролог", "Вылазка", "Фонарь", "Крюк"].map((label, i) => {
-    const active = i === stage && !state.hook;
-    const passed = i < stage || state.hook;
+  elements.chapters.innerHTML = ["Пролог", "Вылазка", "Фонарь", "Снаряжение"].map((label, i) => {
+    const active = i === stage && !state.hookCrafted;
+    const passed = i < stage || state.hookCrafted;
     return `<li class="${active ? "active" : passed ? "passed" : ""}"${active ? ' aria-current="step"' : ""}>${label}</li>`;
   }).join("");
 
@@ -550,9 +598,9 @@ function renderHeader() {
       <span class="glyph" aria-hidden="true">◆</span><span class="stat-label">Металл</span><span class="stat-value">${state.metal}${carried}</span>
     </div>`;
 
-  const lookingForRope = hasLens() && !state.hook;
+  const lookingForRope = hasLens() && !state.hookCrafted;
   let campObjective = "Откройте глобальную карту";
-  if (state.hook) campObjective = "Короткий спуск в карьере открыт";
+  if (state.hookCrafted) campObjective = "Подготовьтесь к следующей вылазке";
   else if (state.storedRope) campObjective = "Соберите крюк из троса";
   else if (lookingForRope) campObjective = "Отправляйтесь в Седой карьер";
   else if (state.recovered) campObjective = "Установите линзу в лагере";
@@ -568,7 +616,7 @@ function renderHeader() {
     world: lookingForRope ? "Выберите Седой карьер для поиска троса" : "Выберите регион для вылазки",
     region: regionObjective
   };
-  elements.objective.innerHTML = `<small>${state.view === "camp" && state.hook ? "Крюк готов" : "Цель"}</small>${objectives[state.view]}`;
+  elements.objective.innerHTML = `<small>Цель</small>${objectives[state.view]}`;
 }
 
 function renderPins(map) {
@@ -597,8 +645,9 @@ function renderPins(map) {
       const from = map.points[a];
       const to = map.points[b];
       const descent = kind === "descent";
-      const label = descent ? (state.hook ? `← ${light}` : "Крюк") : light;
-      const variant = descent ? (state.hook ? " descent unlocked" : " descent") : "";
+      const openDescent = descent && hookEquipped();
+      const label = descent ? (openDescent ? `← ${light}` : "Крюк") : light;
+      const variant = descent ? (openDescent ? " descent unlocked" : " descent") : "";
       pins.push(`<span class="route-cost${variant}" aria-hidden="true" style="left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%">${label}</span>`);
     }
   }
@@ -649,7 +698,7 @@ function renderScene() {
   elements.pins.innerHTML = (map || scene === "world") && !state.battle ? renderPins(map) : "";
   elements.pins.hidden = scene === "camp" || scene === "combat";
   const descentLegend = map === regions.quarry
-    ? `<span><b class="legend-cost">${state.hook ? "←" : "Крюк"}</b>${state.hook ? "Спуск из штольни" : "Спуск пока закрыт"}</span>`
+    ? `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`
     : "";
   elements.legend.innerHTML = map && !state.battle
     ? '<span><i class="legend-dot"></i>Вы здесь</span><span><b class="legend-cost">1</b>Расход света за переход</span>' + descentLegend
