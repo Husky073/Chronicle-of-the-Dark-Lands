@@ -374,7 +374,22 @@ h1 {
 .action.primary:enabled:hover { background: #e6c687; }
 .action:disabled { opacity: .54; }
 .action:active:enabled { transform: translateY(1px); }
+.equipment-options { display: grid; gap: 7px; margin-bottom: 5px; }
+.equipment-options .action {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+}
+.equipment-options .action small { grid-column: 1; text-align: left; white-space: normal; }
+.equipment-options .action[aria-pressed="true"] { border-color: var(--gold-dark); background: #343022; }
+.equipment-options .action[aria-pressed="true"]::after {
+  content: "✓";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--gold);
+}
 .light-card { border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto; }
+.light-card .action { margin-top: 10px; }
 .actions + .light-card { margin-top: 20px; }
 .details-spacer { flex: 1; min-height: 15px; }
 .light-caption {
