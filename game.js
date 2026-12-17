@@ -12,6 +12,7 @@ const ENEMY_INTENTS = {
   guard: { title: "Защищается", detail: `Получит на ${GUARD_REDUCTION} урона меньше` }
 };
 const UPGRADE_COST = 2;
+const BRIDGE_COST = 4;
 const UPGRADED_LIGHT = 7;
 const OIL_LIGHT = 2;
 const EQUIPMENT = {
@@ -48,7 +49,10 @@ const regions = {
       resource: { name: "Просека", x: 76, y: 71, icon: "◆", text: "Среди обломков есть две пригодные детали. Чтобы их собрать, нужен один свет.", metal: 2 },
       fight: { name: "Сторожка", x: 73, y: 29, icon: "⚔", text: "Лесной зверь перекрыл вход. За ним можно найти три детали.", enemy: "Лесной зверь", openingIntent: "attack" }
     },
-    paths: [["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1], ["resource", "fight", 1]]
+    paths: [
+      ["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1],
+      ["resource", "fight", 1], ["entry", "resource", 1, "bridge"]
+    ]
   },
   quarry: {
     title: "Седой карьер", x: 67, y: 55, icon: "◆",
@@ -92,6 +96,7 @@ function freshRun(message = "Фонарь полон. Доберитесь до 
     hookCrafted: false,
     equipment: null,
     oilUsed: false,
+    bridgeRestored: false,
     resolved: new Set(),
     battle: null,
     previousPoint: null,
@@ -131,15 +136,15 @@ function expeditionLoot() {
 
 function links(point, map = currentMap()) {
   return map.paths.flatMap(([from, to, light, kind]) => {
-    const descent = kind === "descent";
-    if (from === point) return [{ to, light, descent }];
-    if (to === point && !descent) return [{ to: from, light, descent }];
+    if (from === point) return [{ to, light, kind }];
+    if (to === point && kind !== "descent") return [{ to: from, light, kind }];
     return [];
   });
 }
 
-function routeBlocked(from, to, descent) {
-  if (descent) return !hookEquipped();
+function routeBlocked(from, to, kind) {
+  if (kind === "descent") return !hookEquipped();
+  if (kind === "bridge") return !state.bridgeRestored;
   return state.view === "prologue" && from === "rubble" && to === "camp" && !state.resolved.has("rubble");
 }
 
@@ -153,7 +158,7 @@ function routeToExit(map = currentMap()) {
     if (visited.has(step.point)) continue;
     visited.add(step.point);
     for (const edge of links(step.point, map)) {
-      if (routeBlocked(step.point, edge.to, edge.descent)) continue;
+      if (routeBlocked(step.point, edge.to, edge.kind)) continue;
       queue.push({ point: edge.to, light: step.light + edge.light, first: step.first ?? edge.to });
     }
   }
@@ -205,6 +210,8 @@ function chooseNextPoint() {
     state.selected = "shaft";
   } else if (state.cargo || state.carriedRope) {
     state.selected = routeToExit().first ?? state.point;
+  } else if (state.point === "entry" && state.region === "forest" && state.bridgeRestored) {
+    state.selected = "resource";
   } else if (state.point === "resource" && hasLens() && hasRopeAt(currentMap().points.shaft)) {
     state.selected = "shaft";
   } else {
@@ -216,7 +223,7 @@ function moveTo(to) {
   const map = currentMap();
   if (!map || state.battle) return;
   const edge = links(state.point, map).find(path => path.to === to);
-  if (!edge || state.light < edge.light || routeBlocked(state.point, to, edge.descent)) return;
+  if (!edge || state.light < edge.light || routeBlocked(state.point, to, edge.kind)) return;
 
   state.light -= edge.light;
   state.previousPoint = state.point;
@@ -231,9 +238,10 @@ function moveTo(to) {
     return;
   }
   chooseNextPoint();
-  log(edge.descent
-    ? `Вы спустились с крюком к выходу. Свет −${edge.light}.`
-    : `Вы прибыли в точку «${map.points[to].name}». Свет −${edge.light}.`);
+  let arrival = `Вы прибыли в точку «${map.points[to].name}».`;
+  if (edge.kind === "descent") arrival = "Вы спустились с крюком к выходу.";
+  if (edge.kind === "bridge") arrival = `Вы перешли мост к точке «${map.points[to].name}».`;
+  log(`${arrival} Свет −${edge.light}.`);
 }
 
 function collect() {
@@ -350,6 +358,13 @@ function applyUpgrade() {
   log("Линза установлена. Ёмкость фонаря выросла с 5 до 7.");
 }
 
+function restoreBridge() {
+  if (state.view !== "camp" || state.bridgeRestored || state.metal < BRIDGE_COST) return;
+  state.metal -= BRIDGE_COST;
+  state.bridgeRestored = true;
+  log("Мост в Сумеречном лесу восстановлен. Между Опушкой и Просекой открыт прямой переход.");
+}
+
 function craftHook() {
   if (state.view !== "camp" || !state.storedRope || state.hookCrafted) return;
   state.storedRope = false;
@@ -401,6 +416,7 @@ const actions = {
     if (state.view === "world") enterCamp("Вы вернулись к костру.");
   },
   upgrade: applyUpgrade,
+  bridge: restoreBridge,
   craft: craftHook,
   equip,
   oil: useOil,
@@ -427,7 +443,7 @@ function describeMap() {
   const point = map.points[state.selected];
   const current = state.point === state.selected;
   const edge = links(state.point, map).find(path => path.to === state.selected);
-  const blocked = edge && routeBlocked(state.point, state.selected, edge.descent);
+  const blocked = edge && routeBlocked(state.point, state.selected, edge.kind);
   const resolved = state.resolved.has(state.selected);
   const buttons = [];
   const rows = [];
@@ -468,7 +484,8 @@ function describeMap() {
     const willGoDark = state.light === edge.light && state.selected !== map.exit;
     if (willGoDark) rows.push(["Риск", "Фонарь погаснет", "danger"]);
     let label = blocked ? "Путь закрыт завалом" : "Идти к точке";
-    if (edge.descent) label = blocked ? "Для спуска нужен крюк" : "Спуститься с крюком";
+    if (edge.kind === "descent") label = blocked ? "Для спуска нужен крюк" : "Спуститься с крюком";
+    if (edge.kind === "bridge") label = blocked ? "Мост разрушен" : "Перейти по мосту";
     buttons.push(button(label, "move", {
       detail: `Свет −${edge.light}`, value: state.selected, primary: true, disabled: blocked || state.light < edge.light
     }));
@@ -519,12 +536,13 @@ function describeCamp() {
     };
   }
   if (state.recovered) {
+    const canUpgrade = state.metal >= UPGRADE_COST;
     return {
       label: "Мастерская",
       title: "Линза фонаря",
-      text: "Установите линзу, чтобы взять больше света в следующую вылазку.",
-      rows: [["Металл на складе", state.metal], ["Стоимость", "2 металла"], ["Ёмкость фонаря", "5 → 7"]],
-      buttons: [button("Установить линзу", "upgrade", { primary: true, disabled: state.metal < UPGRADE_COST })]
+      text: canUpgrade ? "Установите линзу, чтобы взять больше света в следующую вылазку." : "Добудьте металл для линзы в следующей вылазке.",
+      rows: [["Металл на складе", state.metal], ["Стоимость линзы", "2 металла"], ["Ёмкость фонаря", "5 → 7"]],
+      buttons: canUpgrade ? [button("Установить линзу", "upgrade", { primary: true })] : [openMap]
     };
   }
   return {
@@ -543,6 +561,8 @@ function describeWorld() {
     if (hookEquipped()) rows.push(["Спуск из штольни", "Открыт", "good"]);
     else if (state.hookCrafted) rows.push(["Спуск из штольни", "Нужен крюк"]);
     else rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
+  } else {
+    rows.push(["Мост к Просеке", state.bridgeRestored ? "Восстановлен" : "Разрушен", state.bridgeRestored ? "good" : ""]);
   }
   return {
     label: "Регион",
@@ -599,6 +619,16 @@ function renderDetails() {
   else if (state.view === "camp") details = describeCamp();
   else if (state.view === "world") details = describeWorld();
   else details = describeMap();
+  if (state.view === "camp") {
+    details.rows.push(state.bridgeRestored
+      ? ["Мост в Сумеречном лесу", "Восстановлен", "good"]
+      : ["Мост в Сумеречном лесу", "Опушка ↔ Просека"]);
+    if (!state.bridgeRestored) {
+      details.buttons.push(button("Восстановить мост", "bridge", {
+        detail: `−${BRIDGE_COST} металла`, disabled: state.metal < BRIDGE_COST
+      }));
+    }
+  }
   if (state.equipment && (state.view === "world" || state.view === "region")) {
     details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
   }
@@ -631,7 +661,7 @@ function renderHeader() {
   if (state.hookCrafted) campObjective = "Подготовьтесь к следующей вылазке";
   else if (state.storedRope) campObjective = "Соберите крюк из троса";
   else if (lookingForRope) campObjective = "Отправляйтесь в Седой карьер";
-  else if (state.recovered) campObjective = "Установите линзу в лагере";
+  else if (state.recovered) campObjective = state.metal >= UPGRADE_COST ? "Установите линзу в лагере" : "Соберите металл для линзы";
 
   let regionObjective = "Соберите металл или победите в бою";
   if (state.carriedRope) regionObjective = "Донесите трос до лагеря";
@@ -653,7 +683,7 @@ function renderPins(map) {
   const neighbors = world ? [] : links(state.point, map);
   const pins = Object.entries(points).map(([id, point]) => {
     const current = !world && id === state.point;
-    const available = neighbors.some(edge => edge.to === id && !routeBlocked(state.point, id, edge.descent));
+    const available = neighbors.some(edge => edge.to === id && !routeBlocked(state.point, id, edge.kind));
     const classes = ["pin"];
     if (world) classes.push("world-pin");
     if (current) classes.push("current");
@@ -672,10 +702,11 @@ function renderPins(map) {
     for (const [a, b, light, kind] of map.paths) {
       const from = map.points[a];
       const to = map.points[b];
-      const descent = kind === "descent";
-      const openDescent = descent && hookEquipped();
-      const label = descent ? (openDescent ? `← ${light}` : "Крюк") : light;
-      const variant = descent ? (openDescent ? " descent unlocked" : " descent") : "";
+      const unlocked = kind && !routeBlocked(a, b, kind);
+      let label = light;
+      if (kind === "descent") label = unlocked ? `← ${light}` : "Крюк";
+      if (kind === "bridge") label = unlocked ? `Мост · ${light}` : "Мост";
+      const variant = kind ? ` special ${kind}${unlocked ? " unlocked" : ""}` : "";
       pins.push(`<span class="route-cost${variant}" aria-hidden="true" style="left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%">${label}</span>`);
     }
   }
@@ -699,8 +730,8 @@ function drawRoutes() {
     const descent = kind === "descent";
     const connected = from === state.point || (!descent && to === state.point);
     const selected = connected && (from === state.selected || to === state.selected) && state.selected !== state.point;
-    const blocked = routeBlocked(from, to, descent) || (!descent && routeBlocked(to, from));
-    const openDescent = descent && !blocked;
+    const blocked = routeBlocked(from, to, kind) || (!descent && routeBlocked(to, from, kind));
+    const openTransition = kind && !blocked;
     context.beginPath();
     context.moveTo(a.x * bounds.width / 100, a.y * bounds.height / 100);
     context.lineTo(b.x * bounds.width / 100, b.y * bounds.height / 100);
@@ -708,9 +739,9 @@ function drawRoutes() {
     context.lineWidth = 5;
     context.strokeStyle = "#161910c7";
     context.stroke();
-    context.setLineDash((connected && !blocked) || openDescent ? [] : [4, 5]);
-    context.lineWidth = selected || openDescent ? 2.5 : 1.5;
-    context.strokeStyle = openDescent ? "#b5cfa1" : selected && !blocked ? "#f0cb80" : connected && !blocked ? "#c9b68e" : "#b3a686b3";
+    context.setLineDash((connected && !blocked) || openTransition ? [] : [4, 5]);
+    context.lineWidth = selected || openTransition ? 2.5 : 1.5;
+    context.strokeStyle = openTransition ? "#b5cfa1" : selected && !blocked ? "#f0cb80" : connected && !blocked ? "#c9b68e" : "#b3a686b3";
     context.stroke();
   }
 }
@@ -725,11 +756,14 @@ function renderScene() {
   elements["scene-tag"].textContent = tags[scene];
   elements.pins.innerHTML = (map || scene === "world") && !state.battle ? renderPins(map) : "";
   elements.pins.hidden = scene === "camp" || scene === "combat";
-  const descentLegend = map === regions.quarry
-    ? `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`
-    : "";
+  let transitionLegend = "";
+  if (map === regions.quarry) {
+    transitionLegend = `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`;
+  } else if (map === regions.forest) {
+    transitionLegend = `<span><b class="legend-cost">Мост</b>${state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере"}</span>`;
+  }
   elements.legend.innerHTML = map && !state.battle
-    ? '<span><i class="legend-dot"></i>Вы здесь</span><span><b class="legend-cost">1</b>Расход света за переход</span>' + descentLegend
+    ? '<span><i class="legend-dot"></i>Вы здесь</span><span><b class="legend-cost">1</b>Расход света за переход</span>' + transitionLegend
     : "";
   const battle = state.battle;
   const intent = battle && ENEMY_INTENTS[battle.intent];
