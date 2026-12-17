@@ -1,1 +1,37 @@
-# Chronicle-of-the-Dark-Lands
+# Chronicle of the Dark Lands
+
+Браузерный прототип для ПК. Откройте `index.html` в современном браузере. Сервер, зависимости и подключение к интернету для игры не требуются.
+
+## Как пройти
+
+1. В прологе выберите соседнюю точку на тракте и нажмите «Идти к точке». Разберите завал или пройдите к лагерю через старый пост.
+2. Откройте глобальную карту и войдите в Сумеречный лес или Седой карьер.
+3. В регионе соберите две детали из обломков или получите три детали за бой. Цифры на переходах показывают расход света. Панель точки показывает, сколько света потребуется для возвращения к выходу.
+4. Вернитесь к выходу региона и нажмите «Вернуться в лагерь». В лагере установите линзу за две детали. Дополнительные ячейки появятся на индикаторе фонаря, его ёмкость вырастет с 5 до 7.
+
+Если фонарь гаснет вдали от выхода, добыча текущей вылазки теряется. К выходу можно прибыть с нулевым запасом света. Кнопка ↺ и перезагрузка страницы начинают прохождение заново.
+
+## Временные иллюстрации
+
+Фоны созданы встроенным ImageGen. Ниже сохранены промпты для замены иллюстраций в следующих итерациях.
+
+<details>
+<summary>camp.jpg</summary>
+
+Use case: stylized-concept. Asset type: wide 3:2 landscape background for a desktop dark fantasy game. Cinematic matte painting of a small medieval travelers' camp in a misty mountain pass before dawn. Viewer at ground level, tents and warm bonfire clustered in lower center, rugged sheer dark peaks layered into fog, distant pine silhouettes. Cool desaturated slate, off-black and olive against a restrained amber fire. Quiet and believable, fine painterly detail and deep atmospheric perspective. The playable UI is separate. No text, UI, borders, lettering, symbols, watermark or contemporary objects.
+
+</details>
+
+<details>
+<summary>frontier.jpg</summary>
+
+Use case: stylized-concept. Asset type: wide 3:2 background under interactive map markers for a dark fantasy game. Orthographic bird's-eye view of a gloomy medieval frontier: heavy evergreen forest and small stone ruins in the upper center, winding pale paths from the south, shadowed hills on the left, silvery river stretching from top right toward lower right, thin mist. Hand-painted terrain and topographical detail, muted smoky charcoal greens and cool gray, delicate warm gray highlights. Keep terrain clearly readable with a subdued value range and good detail across the canvas. No text, labels, legend, pins, frames, fantasy map icons, or watermark.
+
+</details>
+
+<details>
+<summary>world.jpg</summary>
+
+Use case: stylized-concept. Asset type: wide 3:2 background for an interactive dark fantasy world map. Top-down cartographic artwork on weathered deep-gray parchment, entire medieval frontier of mountain chains, pine woods, silvery estuary on the right, small rivers, muddy foothills. Meticulous engraved hatching and softly painted relief. Muted bronze and olive hues in deep slate shadows with fine scattered highlights. Older expedition atlas with an even subdued tonal range to support UI overlays. No text, writing, labels, compass, pins, grids, markers, borders or watermark.
+
+</details>
