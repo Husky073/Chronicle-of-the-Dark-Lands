@@ -82,7 +82,7 @@ const elements = Object.fromEntries([
   "scene-tag", "legend", "details", "journal", "announcement", "encounter"
 ].map(id => [id, document.getElementById(id)]));
 
-let state = freshRun();
+let state;
 
 function freshRun(message = "Фонарь полон. Доберитесь до лагеря по северному тракту.") {
   return {
@@ -497,12 +497,7 @@ const actions = {
   bridge: restoreBridge,
   craft: craftHook,
   equip,
-  oil: useOil,
-  reset: () => {
-    if (window.confirm("Начать заново? Прогресс текущего прохождения сбросится.")) {
-      state = freshRun();
-    }
-  }
+  oil: useOil
 };
 
 function button(label, action, { detail = "", value = "", primary = false, disabled = false, pressed } = {}) {
@@ -917,7 +912,12 @@ function render() {
   renderHeader();
   renderScene();
   renderDetails();
-  elements.journal.innerHTML = state.journal.map(message => `<li>${message}</li>`).join("");
+  renderProgressButton();
+  elements.journal.replaceChildren(...state.journal.map(message => {
+    const item = document.createElement("li");
+    item.textContent = message;
+    return item;
+  }));
   const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
   const latest = intent ? `${state.journal[0]} Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : state.journal[0];
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
@@ -927,8 +927,10 @@ document.addEventListener("click", event => {
   const target = event.target.closest("button[data-action]");
   if (!target || target.disabled) return;
   const { action, value } = target.dataset;
+  if (!Object.hasOwn(actions, action)) return;
   const wasFocused = document.activeElement === target;
-  actions[action]?.(value);
+  actions[action](value);
+  saveProgress(true);
   render();
   if (wasFocused && !target.isConnected) {
     const buttons = [...document.querySelectorAll("button[data-action]:enabled")];
@@ -939,5 +941,6 @@ document.addEventListener("click", event => {
   }
 });
 
+initializeProgress();
 new ResizeObserver(drawRoutes).observe(elements.scene);
 render();
