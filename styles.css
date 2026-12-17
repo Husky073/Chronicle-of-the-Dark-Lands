@@ -279,6 +279,16 @@ h1 {
   font: 600 10px/1 var(--body);
   pointer-events: none;
 }
+.route-cost.descent {
+  color: var(--soft);
+  border-style: dashed;
+  white-space: nowrap;
+}
+.route-cost.descent.unlocked {
+  color: #d1e4c2;
+  border-color: #8eab7b;
+  border-style: solid;
+}
 .legend {
   position: absolute;
   bottom: 17px;
