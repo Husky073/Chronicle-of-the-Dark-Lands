@@ -2,7 +2,15 @@
 
 const BASE_LIGHT = 5;
 const MAX_HEALTH = 8;
+const ENEMY_HEALTH = 8;
 const ENEMY_DAMAGE = 4;
+const STRIKE_DAMAGE = 3;
+const FLARE_DAMAGE = 4;
+const GUARD_REDUCTION = 2;
+const ENEMY_INTENTS = {
+  attack: { title: "Готовит удар", detail: `Нанесёт ${ENEMY_DAMAGE} урона` },
+  guard: { title: "Защищается", detail: `Получит на ${GUARD_REDUCTION} урона меньше` }
+};
 const UPGRADE_COST = 2;
 const UPGRADED_LIGHT = 7;
 const OIL_LIGHT = 2;
@@ -38,7 +46,7 @@ const regions = {
       entry: { name: "Опушка", x: 15, y: 67, icon: "⌂", text: "Здесь можно покинуть регион и донести находки до лагеря." },
       fork: { name: "Перекрёсток", x: 39, y: 49, icon: "◇", text: "Северная тропа ведёт к сторожке, южная — к обломкам на просеке." },
       resource: { name: "Просека", x: 76, y: 71, icon: "◆", text: "Среди обломков есть две пригодные детали. Чтобы их собрать, нужен один свет.", metal: 2 },
-      fight: { name: "Сторожка", x: 73, y: 29, icon: "⚔", text: "Лесной зверь перекрыл вход. За ним можно найти три детали.", enemy: "Лесной зверь" }
+      fight: { name: "Сторожка", x: 73, y: 29, icon: "⚔", text: "Лесной зверь перекрыл вход. За ним можно найти три детали.", enemy: "Лесной зверь", openingIntent: "attack" }
     },
     paths: [["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1], ["resource", "fight", 1]]
   },
@@ -50,7 +58,7 @@ const regions = {
       entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт обратно в лагерь." },
       fork: { name: "Каменный мост", x: 43, y: 53, icon: "◇", text: "За мостом тропы расходятся к отвалу и нижнему складу." },
       resource: { name: "Отвал", x: 75, y: 43, icon: "◆", text: "Здесь можно собрать две детали за один свет. Дальше по тропе расположена нижняя штольня.", metal: 2 },
-      fight: { name: "Нижний склад", x: 73, y: 74, icon: "⚔", text: "Бродячий страж преграждает путь к трём деталям.", enemy: "Бродячий страж" },
+      fight: { name: "Нижний склад", x: 73, y: 74, icon: "⚔", text: "Бродячий страж преграждает путь к трём деталям.", enemy: "Бродячий страж", openingIntent: "guard" },
       shaft: { name: "Нижняя штольня", x: 58, y: 20, icon: "✦", text: "В штольне можно собрать две детали за один свет.", metal: 2, rope: true }
     },
     paths: [
@@ -277,8 +285,17 @@ function startExpedition() {
 function startFight() {
   const point = currentMap()?.points[state.point];
   if (!point?.enemy || state.battle || state.resolved.has(state.point)) return;
-  state.battle = { name: point.enemy, health: 8, from: state.previousPoint };
-  log(`${point.enemy} готовится к удару.`);
+  state.battle = {
+    name: point.enemy,
+    health: ENEMY_HEALTH,
+    from: state.previousPoint,
+    intent: point.openingIntent
+  };
+  log(`${point.enemy} вступает в бой.`);
+}
+
+function damageToEnemy(baseDamage) {
+  return state.battle.intent === "guard" ? baseDamage - GUARD_REDUCTION : baseDamage;
 }
 
 function fightTurn(action) {
@@ -289,7 +306,9 @@ function fightTurn(action) {
     if (state.light <= 1) return;
     state.light -= 1;
   }
-  battle.health = Math.max(0, battle.health - (flare ? 4 : 3));
+  const guarding = battle.intent === "guard";
+  const damage = damageToEnemy(flare ? FLARE_DAMAGE : STRIKE_DAMAGE);
+  battle.health = Math.max(0, battle.health - damage);
   if (battle.health === 0) {
     state.battle = null;
     state.cargo += 3;
@@ -298,16 +317,20 @@ function fightTurn(action) {
     log("Бой выигран. Получено 3 металла.");
     return;
   }
-  if (flare) {
-    log("Вспышка нанесла 4 урона. Противник пропустил ход.");
+  const hit = `Урон противнику — ${damage}.`;
+  if (guarding) {
+    log(`${hit} Противник принял удар в защите.`);
+  } else if (flare) {
+    log(`${hit} Вспышка сорвала атаку противника.`);
   } else {
     state.health = Math.max(0, state.health - ENEMY_DAMAGE);
     if (!state.health) {
       failTrip("Вы потеряли сознание в бою.");
       return;
     }
-    log("Ваш удар нанёс 3 урона. Ответный удар противника отнял 4 здоровья.");
+    log(`${hit} Ответный удар отнял ${ENEMY_DAMAGE} здоровья.`);
   }
+  battle.intent = guarding ? "attack" : "guard";
 }
 
 function withdraw() {
@@ -536,14 +559,19 @@ function describeWorld() {
 function describeBattle() {
   const route = routeToExit();
   const retreat = links(state.point).find(edge => edge.to === state.battle.from);
+  const guarding = state.battle.intent === "guard";
+  const strike = damageToEnemy(STRIKE_DAMAGE);
+  const flare = damageToEnemy(FLARE_DAMAGE);
   return {
     label: "Пошаговый бой",
     title: "Ваш ход",
-    text: "После обычного удара ответный удар отнимет 4 здоровья. Вспышка фонаря лишает его хода.",
+    text: guarding
+      ? "Противник тратит ход на защиту. Кнопки показывают урон с её учётом."
+      : "Если противник выживет, он ударит в ответ. Вспышка фонаря сорвёт атаку.",
     rows: [["До выхода", `${route.light} света`, state.light < route.light ? "danger" : ""]],
     buttons: [
-      button("Ударить", "strike", { detail: "3 урона", primary: true }),
-      button("Ослепить фонарём", "flare", { detail: "4 урона · 1 свет", disabled: state.light <= 1 }),
+      button("Ударить", "strike", { detail: strike === 1 ? "1 урон" : `${strike} урона`, primary: true }),
+      button("Ослепить фонарём", "flare", { detail: `${flare} урона · 1 свет`, disabled: state.light <= 1 }),
       button("Отступить", "withdraw", { detail: retreat ? `Свет −${retreat.light}` : "", disabled: !retreat || state.light < retreat.light })
     ]
   };
@@ -703,11 +731,18 @@ function renderScene() {
   elements.legend.innerHTML = map && !state.battle
     ? '<span><i class="legend-dot"></i>Вы здесь</span><span><b class="legend-cost">1</b>Расход света за переход</span>' + descentLegend
     : "";
-  elements.encounter.hidden = !state.battle;
-  elements.encounter.innerHTML = state.battle ? `<span class="enemy-glyph" aria-hidden="true">⚔</span>
-    <strong>${state.battle.name}</strong>
-    <div class="health-track" aria-hidden="true"><span style="width:${state.battle.health / 8 * 100}%"></span></div>
-    <small>Здоровье противника ${state.battle.health} / 8</small>` : "";
+  const battle = state.battle;
+  const intent = battle && ENEMY_INTENTS[battle.intent];
+  elements.encounter.hidden = !battle;
+  elements.encounter.innerHTML = battle ? `<span class="enemy-glyph" aria-hidden="true">⚔</span>
+    <strong>${battle.name}</strong>
+    <div class="health-track" aria-hidden="true"><span style="width:${battle.health / ENEMY_HEALTH * 100}%"></span></div>
+    <small>Здоровье противника ${battle.health} / ${ENEMY_HEALTH}</small>
+    <div class="enemy-intent ${battle.intent}">
+      <span class="intent-label">Намерение противника</span>
+      <span class="intent-title">${intent.title}</span>
+      <span class="intent-detail">${intent.detail}</span>
+    </div>` : "";
   drawRoutes();
 }
 
@@ -716,7 +751,8 @@ function render() {
   renderScene();
   renderDetails();
   elements.journal.innerHTML = state.journal.map(message => `<li>${message}</li>`).join("");
-  const latest = state.journal[0];
+  const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
+  const latest = intent ? `${state.journal[0]} Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : state.journal[0];
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
 }
 

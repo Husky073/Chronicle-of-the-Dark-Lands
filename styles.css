@@ -427,6 +427,30 @@ h1 {
 .health-track { width: min(100%, 240px); height: 7px; background: #4b332e; border-radius: 2px; overflow: hidden; }
 .health-track span { display: block; height: 100%; background: #ce8064; }
 .encounter small { color: var(--soft); }
+.enemy-intent {
+  display: grid;
+  gap: 2px;
+  width: min(100%, 260px);
+  margin-top: 4px;
+  padding: 9px 12px;
+  border: 1px solid #755048;
+  border-radius: 3px;
+  background: #2b201b;
+  color: #f3b39f;
+}
+.enemy-intent.guard {
+  border-color: #627353;
+  background: #212a1d;
+  color: #c9dbb6;
+}
+.intent-label {
+  color: var(--soft);
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.intent-title { font-size: 16px; font-weight: 650; }
+.intent-detail { color: var(--text); font-size: 12px; }
 .journal {
   display: flex;
   align-items: baseline;
