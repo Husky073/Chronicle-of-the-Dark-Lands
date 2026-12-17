@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#151612">
   <title>Chronicle of the Dark Lands</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="progress.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -16,7 +17,7 @@
         <span>Chronicle <i>of the</i><br>Dark Lands</span>
       </div>
       <div class="hud" id="hud" aria-label="Ресурсы игрока"></div>
-      <button class="reset icon-button" type="button" data-action="reset" title="Начать заново" aria-label="Начать заново">↺</button>
+      <button class="progress-button icon-button" id="progress-button" type="button" title="Прогресс и контрольные точки" aria-label="Прогресс и контрольные точки" aria-haspopup="dialog">↺</button>
     </div>
   </header>
 
@@ -49,5 +50,40 @@
     </section>
     <div class="sr-only" id="announcement" role="status"></div>
   </main>
+  <dialog class="progress-dialog" id="progress-dialog" aria-labelledby="progress-title">
+    <div class="progress-heading">
+      <h2 id="progress-title">Прогресс</h2>
+      <button class="icon-button" id="progress-close" type="button" aria-label="Закрыть меню">×</button>
+    </div>
+
+    <div class="progress-modes" role="group" aria-label="Режим игры">
+      <button class="action" id="mode-player" type="button" aria-pressed="true">Игрок</button>
+      <button class="action" id="mode-developer" type="button" aria-pressed="false">Разработчик</button>
+    </div>
+    <p class="save-status" id="save-status" role="status"></p>
+
+    <form class="progress-checkpoint" id="checkpoint-form">
+      <label for="checkpoint-select">Контрольная точка</label>
+      <div class="checkpoint-controls">
+        <select id="checkpoint-select" name="checkpoint"></select>
+        <button class="action" id="checkpoint-load" type="submit">Загрузить</button>
+      </div>
+    </form>
+
+    <form id="developer-form" hidden>
+      <fieldset class="developer-resources">
+        <legend>Ресурсы текущего прохождения</legend>
+        <div class="resource-inputs">
+          <label>Металл на складе <input name="metal" type="number" min="0" max="9999" step="1" required></label>
+          <label>Металл на руках <input name="cargo" type="number" min="0" max="9999" step="1" required></label>
+          <label>Здоровье <input name="health" type="number" min="1" max="8" step="1" required></label>
+          <label>Свет <input name="light" type="number" min="0" max="7" step="1" required></label>
+        </div>
+        <button class="action primary" type="submit">Применить значения</button>
+      </fieldset>
+    </form>
+
+    <button class="action progress-reset" id="progress-reset" type="button">Начать заново</button>
+  </dialog>
 </body>
 </html>

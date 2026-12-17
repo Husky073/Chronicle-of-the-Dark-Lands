@@ -1,0 +1,265 @@
+"use strict";
+
+const PROGRESS_KEY = "chronicle-of-the-dark-lands.v1";
+const PLAY_MODES = ["player", "developer"];
+const DEVELOPER_CHECKPOINTS = {
+  camp: "Лагерь после пролога",
+  lens: "Линза установлена",
+  equipped: "Крюк и мост готовы",
+  warehouse: "Дальний склад перед подъёмом ящика",
+  patrol: "Возвращение с ящиком перед патрулём"
+};
+
+const progressUI = Object.fromEntries([
+  "progress-button", "progress-dialog", "progress-close", "mode-player", "mode-developer",
+  "save-status", "checkpoint-form", "checkpoint-select", "checkpoint-load", "developer-form",
+  "progress-reset"
+].map(id => [id, document.getElementById(id)]));
+
+const progressSlots = { player: null, developer: null };
+const lastWrittenSave = { player: null, developer: null };
+let progressMode = "player";
+let storageWarning = "";
+
+function snapshotGame(source) {
+  return {
+    ...source,
+    resolved: [...source.resolved],
+    battle: source.battle && { ...source.battle },
+    journal: [...source.journal]
+  };
+}
+
+function restoreGame(snapshot) {
+  if (!snapshot || !Object.hasOwn(regions, snapshot.region)) return null;
+
+  const map = snapshot.view === "region" ? regions[snapshot.region]
+    : snapshot.view === "prologue" ? prologue : null;
+  if (map) {
+    if (!Object.hasOwn(map.points, snapshot.point) || !Object.hasOwn(map.points, snapshot.selected)) return null;
+  } else if (snapshot.view === "world") {
+    if (!Object.hasOwn(regions, snapshot.selected)) return null;
+  } else if (snapshot.view !== "camp") {
+    return null;
+  }
+
+  if (![snapshot.metal, snapshot.cargo, snapshot.light, snapshot.health, snapshot.maxLight]
+    .every(value => Number.isSafeInteger(value) && value >= 0)) return null;
+  if (snapshot.health < 1 || snapshot.health > MAX_HEALTH || snapshot.light > snapshot.maxLight ||
+      ![BASE_LIGHT, UPGRADED_LIGHT].includes(snapshot.maxLight)) return null;
+  if (!Array.isArray(snapshot.resolved) || !Array.isArray(snapshot.journal) ||
+      !snapshot.journal.every(message => typeof message === "string")) return null;
+  if (snapshot.equipment != null && !Object.hasOwn(EQUIPMENT, snapshot.equipment)) return null;
+  if (snapshot.crateLocation != null && (map !== regions.forest ||
+      (snapshot.crateLocation !== "carried" && !Object.hasOwn(map.points, snapshot.crateLocation)))) return null;
+
+  const game = freshRun();
+  for (const key of Object.keys(game)) {
+    if (Object.hasOwn(snapshot, key)) game[key] = snapshot[key];
+  }
+  game.resolved = new Set(snapshot.resolved.filter(point => typeof point === "string"));
+  game.journal = snapshot.journal.length ? snapshot.journal.slice(0, 3) : game.journal;
+  if (game.battle == null) return game;
+
+  const { health, intent, crossing, from } = game.battle;
+  if (game.view !== "region" || !Object.hasOwn(ENEMY_INTENTS, intent) ||
+      !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH) return null;
+  if (crossing) {
+    if (map !== regions.forest || game.point !== "resource" || crossing !== map.exit ||
+        game.crateLocation !== "carried") return null;
+    game.battle = { name: "Патруль у моста", health, intent, crossing };
+  } else {
+    const enemy = map.points[game.point].enemy;
+    if (!enemy || !Object.hasOwn(map.points, from)) return null;
+    game.battle = { name: enemy, health, intent, from };
+  }
+  return game;
+}
+
+function readSlot(mode) {
+  let raw;
+  try {
+    raw = localStorage.getItem(PROGRESS_KEY + "." + mode);
+    lastWrittenSave[mode] = raw;
+  } catch {
+    storageWarning = "Браузер заблокировал сохранения. Прогресс доступен в этой вкладке.";
+    return null;
+  }
+  if (!raw) return null;
+
+  try {
+    const save = JSON.parse(raw);
+    const game = restoreGame(save.current);
+    if (!game) throw new Error("Invalid save");
+    const checkpoint = restoreGame(save.checkpoint?.game);
+    return {
+      current: snapshotGame(game),
+      checkpoint: checkpoint && {
+        label: typeof save.checkpoint.label === "string" ? save.checkpoint.label : "Последняя точка",
+        game: snapshotGame(checkpoint)
+      }
+    };
+  } catch {
+    storageWarning = "Сохранение не удалось прочитать. Для этого режима начато новое прохождение.";
+    return null;
+  }
+}
+
+function saveProgress(captureCamp = false) {
+  const slot = progressSlots[progressMode];
+  const current = snapshotGame(state);
+  slot.current = current;
+  if (captureCamp && state.view === "camp") slot.checkpoint = { label: "Последний лагерь", game: current };
+
+  try {
+    const key = PROGRESS_KEY + "." + progressMode;
+    if (localStorage.getItem(key) !== lastWrittenSave[progressMode]) {
+      storageWarning = "Сохранение обновилось в другой вкладке. Перезагрузите страницу, чтобы продолжить с него.";
+      return;
+    }
+    const serialized = JSON.stringify(slot);
+    localStorage.setItem(key, serialized);
+    lastWrittenSave[progressMode] = serialized;
+    localStorage.setItem(PROGRESS_KEY + ".mode", progressMode);
+    storageWarning = "";
+  } catch {
+    storageWarning = "Автосохранение недоступно. Изменения останутся в этой вкладке.";
+  }
+}
+
+function makeDeveloperCheckpoint(key) {
+  const camp = { ...freshRun(), view: "camp", point: null, selected: null };
+  const lens = { ...camp, recovered: true, light: UPGRADED_LIGHT, maxLight: UPGRADED_LIGHT };
+  const equipped = { ...lens, hookCrafted: true, equipment: "hook", bridgeRestored: true, metal: 4 };
+  const warehouse = {
+    ...equipped, view: "region", point: "warehouse", selected: "warehouse",
+    previousPoint: "resource", crateLocation: "warehouse", light: UPGRADED_LIGHT - 2
+  };
+  const patrol = {
+    ...equipped, view: "region", point: "resource", selected: "entry",
+    previousPoint: "warehouse", crateLocation: "carried", crateDelivered: true, light: 2
+  };
+
+  const checkpoints = { camp, lens, equipped, warehouse, patrol };
+  return checkpoints[key];
+}
+
+function renderProgressButton() {
+  const developer = progressMode === "developer";
+  const button = progressUI["progress-button"];
+  button.textContent = developer ? "DEV" : "↺";
+  button.classList.toggle("developer", developer);
+  button.setAttribute("aria-label", "Прогресс и контрольные точки. Режим " + (developer ? "разработчика" : "игрока"));
+}
+
+function updateSaveStatus(message = "") {
+  const status = progressUI["save-status"];
+  status.dataset.warning = Boolean(storageWarning);
+  status.textContent = storageWarning || message || "Автосохранение включено. У каждого режима своё прохождение.";
+}
+
+function renderProgressMenu(message) {
+  const developer = progressMode === "developer";
+  progressUI["mode-player"].setAttribute("aria-pressed", !developer);
+  progressUI["mode-developer"].setAttribute("aria-pressed", developer);
+
+  const select = progressUI["checkpoint-select"];
+  const checkpoint = progressSlots[progressMode].checkpoint;
+  const options = [];
+  if (checkpoint) options.push(new Option(checkpoint.label, "latest"));
+  if (developer) {
+    for (const [key, label] of Object.entries(DEVELOPER_CHECKPOINTS)) options.push(new Option(label, key));
+  }
+  select.replaceChildren(...(options.length ? options : [new Option("Появится после возвращения в лагерь", "")]));
+  select.disabled = !options.length;
+  progressUI["checkpoint-load"].disabled = !options.length;
+
+  const resources = progressUI["developer-form"];
+  resources.hidden = !developer;
+  if (developer) {
+    for (const field of ["metal", "cargo", "health", "light"]) resources.elements.namedItem(field).value = state[field];
+    resources.elements.namedItem("light").max = state.maxLight;
+    resources.elements.namedItem("metal").max = Math.max(9999, state.metal);
+    resources.elements.namedItem("cargo").max = Math.max(9999, state.cargo);
+  }
+  updateSaveStatus(message);
+}
+
+function switchProgressMode(mode) {
+  if (mode === progressMode) return;
+  saveProgress();
+
+  if (!progressSlots[mode]) {
+    const player = progressSlots.player;
+    progressSlots[mode] = { current: player.current, checkpoint: player.checkpoint };
+  }
+  progressMode = mode;
+  state = restoreGame(progressSlots[mode].current);
+  saveProgress();
+  render();
+  renderProgressMenu();
+}
+
+function loadCheckpoint(event) {
+  event.preventDefault();
+  const key = progressUI["checkpoint-select"].value;
+  const slot = progressSlots[progressMode];
+  if (key === "latest") {
+    if (!slot.checkpoint) return;
+    if (progressMode === "player" && !window.confirm("Вернуться к последнему лагерю? Прогресс после этой точки будет сброшен.")) return;
+    state = restoreGame(slot.checkpoint.game);
+  } else {
+    if (progressMode !== "developer" || !Object.hasOwn(DEVELOPER_CHECKPOINTS, key)) return;
+    state = makeDeveloperCheckpoint(key);
+    const label = DEVELOPER_CHECKPOINTS[key];
+    state.journal = ["Загружена контрольная точка — " + label + "."];
+    slot.checkpoint = { label, game: snapshotGame(state) };
+  }
+  saveProgress();
+  render();
+  progressUI["progress-dialog"].close();
+}
+
+function applyDeveloperValues(event) {
+  event.preventDefault();
+  if (progressMode !== "developer" || !event.currentTarget.checkValidity()) return;
+  const fields = event.currentTarget.elements;
+  for (const key of ["metal", "cargo", "health", "light"]) state[key] = fields.namedItem(key).valueAsNumber;
+  log("Ресурсы обновлены в режиме разработчика.");
+  saveProgress();
+  render();
+  updateSaveStatus("Значения сохранены для режима разработчика.");
+}
+
+function restartProgress() {
+  if (!window.confirm("Начать заново в текущем режиме? Его прогресс и последняя контрольная точка будут сброшены.")) return;
+  state = freshRun();
+  progressSlots[progressMode].checkpoint = null;
+  saveProgress();
+  render();
+  progressUI["progress-dialog"].close();
+}
+
+function initializeProgress() {
+  progressSlots.player = readSlot("player") ?? { current: snapshotGame(freshRun()), checkpoint: null };
+  progressSlots.developer = readSlot("developer");
+  try {
+    const mode = localStorage.getItem(PROGRESS_KEY + ".mode");
+    if (PLAY_MODES.includes(mode) && progressSlots[mode]) progressMode = mode;
+  } catch {
+    storageWarning = "Браузер заблокировал сохранения. Прогресс доступен в этой вкладке.";
+  }
+  state = restoreGame(progressSlots[progressMode].current);
+
+  const dialog = progressUI["progress-dialog"];
+  progressUI["progress-button"].addEventListener("click", () => {
+    renderProgressMenu();
+    dialog.showModal();
+  });
+  progressUI["progress-close"].addEventListener("click", () => dialog.close());
+  progressUI["mode-player"].addEventListener("click", () => switchProgressMode("player"));
+  progressUI["mode-developer"].addEventListener("click", () => switchProgressMode("developer"));
+  progressUI["checkpoint-form"].addEventListener("submit", loadCheckpoint);
+  progressUI["developer-form"].addEventListener("submit", applyDeveloperValues);
+  progressUI["progress-reset"].addEventListener("click", restartProgress);
+}

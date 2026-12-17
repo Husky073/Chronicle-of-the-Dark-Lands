@@ -490,6 +490,50 @@ h1 {
 .journal li:first-child { color: var(--text); }
 .journal li + li::before { content: "·"; display: inline-block; margin-right: 12px; }
 .glyph { color: var(--gold); }
+.progress-dialog {
+  width: min(100% - 28px, 460px);
+  max-height: calc(100svh - 28px);
+  padding: 20px;
+  border: 1px solid #8c7756;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #282d22, var(--panel) 75%);
+  color: var(--text);
+  box-shadow: 0 12px 50px #050805b0;
+}
+
+.progress-button.developer { color: var(--gold); font-size: 11px; font-weight: 700; }
+.progress-dialog::backdrop { background: #070a08bf; }
+.progress-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.progress-heading h2 { font: 400 32px/1.05 var(--display); }
+
+.progress-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+.progress-modes .action { justify-content: center; text-align: center; }
+.progress-modes .action[aria-pressed="true"] { border-color: #c6aa70; background: #393224; color: var(--gold-bright, #ffdc9d); }
+.save-status { margin-top: 8px; color: var(--soft); font-size: 12px; }
+.save-status:empty { display: none; }
+.save-status[data-warning="true"] { color: var(--danger, #eeac94); }
+
+.progress-checkpoint, .developer-resources { margin: 15px 0 0; }
+.checkpoint-controls, .resource-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+.checkpoint-controls .action { width: auto; }
+.developer-resources { min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 4px; }
+.developer-resources legend { padding-inline: 4px; color: var(--gold); }
+.resource-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 11px; }
+.resource-inputs label { display: grid; gap: 5px; color: var(--soft); font-size: 12px; }
+.progress-dialog :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #545746;
+  border-radius: 4px;
+  background: #141b14;
+  color: var(--text);
+  font: inherit;
+}
+.progress-dialog :is(input, select):focus-visible { outline: 2px solid var(--gold-bright, #ffdc9d); outline-offset: 2px; }
+.progress-reset { margin-top: 15px; color: var(--danger, #eeac94); }
+
 .sr-only {
   position: absolute;
   width: 1px;
