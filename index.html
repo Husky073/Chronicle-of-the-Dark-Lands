@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151612">
+  <title>Chronicle of the Dark Lands</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✧</span>
+        <span>Chronicle <i>of the</i><br>Dark Lands</span>
+      </div>
+      <div class="hud" id="hud" aria-label="Ресурсы игрока"></div>
+      <button class="reset icon-button" type="button" data-action="reset" title="Начать заново" aria-label="Начать заново">↺</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <div class="page-heading">
+      <div>
+        <ol class="chapters" id="chapters" aria-label="Этапы игры"></ol>
+        <h1 id="scene-title"></h1>
+      </div>
+      <div class="objective" id="objective"></div>
+    </div>
+
+    <div class="playfield">
+      <section class="scene" id="scene" aria-labelledby="scene-title">
+        <div class="map-art" id="map-art" aria-hidden="true"></div>
+        <canvas class="routes" id="routes" aria-hidden="true"></canvas>
+        <div class="pins" id="pins" role="group" aria-label="Точки на карте"></div>
+        <div class="scene-tag" id="scene-tag"></div>
+        <div class="scene-compass" aria-hidden="true"><span>С</span><span>✧</span></div>
+        <div class="legend" id="legend"></div>
+        <div class="encounter" id="encounter" hidden></div>
+      </section>
+
+      <aside class="details" id="details" aria-label="Доступные действия"></aside>
+    </div>
+
+    <section class="journal" aria-labelledby="journal-title">
+      <h2 id="journal-title"><span aria-hidden="true">≡</span> Журнал</h2>
+      <ol id="journal"></ol>
+    </section>
+    <div class="sr-only" id="announcement" role="status"></div>
+  </main>
+</body>
+</html>
