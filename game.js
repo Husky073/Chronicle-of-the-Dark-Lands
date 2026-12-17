@@ -13,6 +13,7 @@ const ENEMY_INTENTS = {
 };
 const UPGRADE_COST = 2;
 const BRIDGE_COST = 4;
+const BRIDGE_PATROL = "bridgePatrol";
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
@@ -102,6 +103,7 @@ function freshRun(message = "Фонарь полон. Доберитесь до 
     equipment: null,
     oilUsed: false,
     bridgeRestored: false,
+    crateDelivered: false,
     resolved: new Set(),
     battle: null,
     previousPoint: null,
@@ -146,6 +148,14 @@ function expeditionLoot() {
   if (state.carriedRope) loot.push("трос");
   if (carryingCrate()) loot.push(`ящик (${CRATE_METAL} металла)`);
   return loot.join(" и ");
+}
+
+function bridgePatrolWaiting() {
+  return state.crateDelivered && !state.resolved.has(BRIDGE_PATROL);
+}
+
+function isLoadedBridgeReturn(edge) {
+  return edge.kind === "bridge" && state.point === "resource" && edge.to === "entry" && carryingCrate();
 }
 
 function transitionCost(light, loaded = carryingCrate()) {
@@ -201,12 +211,16 @@ function finishExpedition() {
   if (state.view !== "region" || state.point !== currentMap().exit || state.battle) return;
   const loot = expeditionLoot();
   const metal = carriedMetal();
+  const firstCrate = carryingCrate() && !state.crateDelivered;
   state.metal += metal;
   if (metal > 0) state.recovered = true;
   if (state.carriedRope) state.storedRope = true;
-  enterCamp(loot
+  if (firstCrate) state.crateDelivered = true;
+  let message = loot
     ? `Добыча доставлена в лагерь — ${loot}.`
-    : "Вы вернулись в лагерь. Фонарь пополнен.");
+    : "Вы вернулись в лагерь. Фонарь пополнен.";
+  if (firstCrate) message += " На глобальной карте отмечен патруль у моста.";
+  enterCamp(message);
 }
 
 function failTrip(reason) {
@@ -245,6 +259,11 @@ function moveTo(to) {
   if (!map || state.battle) return;
   const edge = links(state.point, map).find(path => path.to === to);
   if (!edge || state.light < edge.light || routeBlocked(state.point, to, edge.kind)) return;
+  if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
+    state.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to };
+    log("Патруль преградил обратный путь с ящиком. Свет за переход спишется после боя.");
+    return;
+  }
 
   state.light -= edge.light;
   state.previousPoint = state.point;
@@ -303,7 +322,10 @@ function takeCrate() {
 function leaveCrate() {
   if (state.view !== "region" || !carryingCrate()) return;
   state.crateLocation = state.point;
-  log(`Ящик оставлен в точке «${currentMap().points[state.point].name}».`);
+  const patrol = state.battle?.crossing;
+  if (patrol) state.battle = null;
+  const message = `Ящик оставлен в точке «${currentMap().points[state.point].name}».`;
+  log(patrol ? `${message} Патруль прекратил бой.` : message);
   if (!state.battle) chooseNextPoint();
 }
 
@@ -360,6 +382,13 @@ function fightTurn(action) {
   battle.health = Math.max(0, battle.health - damage);
   if (battle.health === 0) {
     state.battle = null;
+    if (battle.crossing) {
+      state.resolved.add(BRIDGE_PATROL);
+      state.selected = battle.crossing;
+      log("Патруль побеждён. Переход через мост свободен.");
+      moveTo(battle.crossing);
+      return;
+    }
     state.cargo += 3;
     state.resolved.add(state.point);
     chooseNextPoint();
@@ -384,6 +413,12 @@ function fightTurn(action) {
 
 function withdraw() {
   if (!state.battle) return;
+  if (state.battle.crossing) {
+    state.battle = null;
+    state.selected = state.point;
+    log("Вы отошли от моста на Просеку. Патруль остался на месте.");
+    return;
+  }
   const back = state.battle.from;
   const edge = links(state.point).find(path => path.to === back);
   if (!edge || state.light < edge.light) return;
@@ -547,7 +582,19 @@ function describeMap() {
     if (willGoDark) rows.push(["Риск", "Фонарь погаснет", "danger"]);
     let label = blocked ? "Путь закрыт завалом" : "Идти к точке";
     if (edge.kind === "descent") label = blocked ? "Для спуска нужен крюк" : "Спуститься с крюком";
-    if (edge.kind === "bridge") label = blocked ? "Мост разрушен" : "Перейти по мосту";
+    if (edge.kind === "bridge") {
+      label = blocked ? "Мост разрушен" : "Перейти по мосту";
+      if (!blocked && isLoadedBridgeReturn(edge)) {
+        if (bridgePatrolWaiting()) {
+          label = "Вступить в бой с патрулём";
+          rows.push(["Обратный переход", "Бой с патрулём", "danger"]);
+        } else if (!state.crateDelivered) {
+          rows.push(["Патруль на мосту", "Появится после сдачи первого ящика"]);
+        } else {
+          rows.push(["Патруль на мосту", "Побеждён в этой вылазке", "good"]);
+        }
+      }
+    }
     buttons.push(button(label, "move", {
       detail: `Свет −${edge.light}`, value: state.selected, primary: true, disabled: blocked || state.light < edge.light
     }));
@@ -626,6 +673,7 @@ function describeWorld() {
   } else {
     rows.push(["Мост к Просеке", state.bridgeRestored ? "Восстановлен" : "Разрушен", state.bridgeRestored ? "good" : ""]);
     rows.push(["Дальний склад", `Ящик · ${CRATE_METAL} металла`]);
+    if (state.crateDelivered) rows.push(["Патруль на мосту", "Перехватывает ящик на обратном пути", "danger"]);
   }
   return {
     label: "Регион",
@@ -642,6 +690,7 @@ function describeWorld() {
 function describeBattle() {
   const route = routeToExit();
   const retreat = links(state.point).find(edge => edge.to === state.battle.from);
+  const patrol = Boolean(state.battle.crossing);
   const guarding = state.battle.intent === "guard";
   const strike = damageToEnemy(STRIKE_DAMAGE);
   const flare = damageToEnemy(FLARE_DAMAGE);
@@ -655,7 +704,10 @@ function describeBattle() {
     buttons: [
       button("Ударить", "strike", { detail: strike === 1 ? "1 урон" : `${strike} урона`, primary: true }),
       button("Ослепить фонарём", "flare", { detail: `${flare} урона · 1 свет`, disabled: state.light <= 1 }),
-      button("Отступить", "withdraw", { detail: retreat ? `Свет −${retreat.light}` : "", disabled: !retreat || state.light < retreat.light })
+      button("Отступить", "withdraw", {
+        detail: patrol ? "На Просеку" : retreat ? `Свет −${retreat.light}` : "",
+        disabled: !patrol && (!retreat || state.light < retreat.light)
+      })
     ]
   };
 }
@@ -683,6 +735,9 @@ function renderDetails() {
   else if (state.view === "world") details = describeWorld();
   else details = describeMap();
   if (state.view === "camp") {
+    if (state.crateDelivered) {
+      details.rows.push(["Сумеречный лес", "Патруль на мосту", "danger"]);
+    }
     details.rows.push(state.bridgeRestored
       ? ["Мост в Сумеречном лесу", "Восстановлен", "good"]
       : ["Мост в Сумеречном лесу", "Опушка ↔ Просека"]);
@@ -761,11 +816,12 @@ function renderPins(map) {
     const selected = id === state.selected;
     const name = world ? point.title : point.name;
     const crate = !world && state.crateLocation === id;
+    const patrol = world && id === "forest" && state.crateDelivered;
     return `<button type="button" class="${classes.join(" ")}" style="left:${point.x}%;top:${point.y}%"
-      data-action="select" data-value="${id}" aria-label="${name}${current ? ", вы здесь" : ""}${crate ? ", здесь ящик" : ""}" aria-pressed="${selected}">
+      data-action="select" data-value="${id}" aria-label="${name}${current ? ", вы здесь" : ""}${crate ? ", здесь ящик" : ""}${patrol ? ", патруль на мосту" : ""}" aria-pressed="${selected}">
       <span class="glyph" aria-hidden="true">${current && !world ? "●" : point.icon}</span>
       ${crate ? '<span class="pin-crate" aria-hidden="true">▣</span>' : ""}
-      <span class="pin-name">${name}</span>
+      <span class="pin-name">${name}${patrol ? '<span class="pin-warning">Патруль на мосту</span>' : ""}</span>
     </button>`;
   });
 
@@ -777,8 +833,9 @@ function renderPins(map) {
       const cost = transitionCost(light);
       let label = cost;
       if (kind === "descent") label = unlocked ? `← ${cost}` : "Крюк";
-      if (kind === "bridge") label = unlocked ? `Мост · ${cost}` : "Мост";
-      const variant = kind ? ` special ${kind}${unlocked ? " unlocked" : ""}` : "";
+      const watched = kind === "bridge" && unlocked && bridgePatrolWaiting();
+      if (kind === "bridge") label = unlocked ? `Мост · ${cost}${watched ? " · !" : ""}` : "Мост";
+      const variant = kind ? ` special ${kind}${unlocked ? " unlocked" : ""}${watched ? " watched" : ""}` : "";
       pins.push(`<span class="route-cost${variant}" aria-hidden="true" style="left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%">${label}</span>`);
     }
   }
@@ -823,7 +880,9 @@ function renderScene() {
   const scene = state.battle ? "combat" : state.view;
   elements.scene.dataset.scene = scene;
   elements.scene.dataset.region = state.region;
-  elements["scene-title"].textContent = state.battle ? map.points[state.point].name : map?.title ?? (scene === "camp" ? "Лагерь" : "Глобальная карта");
+  const battle = state.battle;
+  const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
+  elements["scene-title"].textContent = battle ? location : map?.title ?? (scene === "camp" ? "Лагерь" : "Глобальная карта");
   const tags = { prologue: "Карта тракта", camp: "У костра", world: "Тёмные земли", region: "Карта локации", combat: "Встреча" };
   elements["scene-tag"].textContent = tags[scene];
   elements.pins.innerHTML = (map || scene === "world") && !state.battle ? renderPins(map) : "";
@@ -832,12 +891,14 @@ function renderScene() {
   if (map === regions.quarry) {
     transitionLegend = `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`;
   } else if (map === regions.forest) {
-    transitionLegend = `<span><b class="legend-cost">Мост</b>${state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере"}</span>`;
+    const bridgeStatus = state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере";
+    transitionLegend = bridgePatrolWaiting()
+      ? '<span><b class="legend-cost">!</b>Патруль перехватывает ящик на пути к Опушке</span>'
+      : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
   }
   elements.legend.innerHTML = map && !state.battle
     ? '<span><i class="legend-dot"></i>Вы здесь</span><span><b class="legend-cost">1</b>Расход света за переход</span>' + transitionLegend
     : "";
-  const battle = state.battle;
   const intent = battle && ENEMY_INTENTS[battle.intent];
   elements.encounter.hidden = !battle;
   elements.encounter.innerHTML = battle ? `<span class="enemy-glyph" aria-hidden="true">⚔</span>
