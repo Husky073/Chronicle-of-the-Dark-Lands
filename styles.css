@@ -278,6 +278,12 @@ h1 {
 .pin[aria-pressed="true"] .pin-name { color: #ffe6aa; }
 .pin.world-pin { width: 58px; height: 58px; }
 .pin.world-pin .pin-name { font-size: 13px; max-width: 160px; padding: 4px 7px; }
+.pin-warning {
+  display: block;
+  margin-top: 3px;
+  color: #f3b39f;
+  font-size: 10px;
+}
 .route-cost {
   position: absolute;
   z-index: 1;
@@ -304,6 +310,7 @@ h1 {
   border-color: #8eab7b;
   border-style: solid;
 }
+.route-cost.bridge.watched { border-color: #b67e6c; color: #f3b39f; }
 .legend {
   position: absolute;
   bottom: 17px;
