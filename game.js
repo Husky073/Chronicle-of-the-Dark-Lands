@@ -95,7 +95,7 @@ const worldRegions = [
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
-  "camp-spots", "camp-light-hint", "nav-camp", "nav-hero", "map-world", "map-location",
+  "camp-spots", "camp-light-hint", "departure-dialog", "departure-light", "nav-camp", "nav-hero", "map-world", "map-location",
   "journal-panel", "quest-list", "completed-quest-list",
   "quests-current-tab", "quests-current-panel", "quests-current-empty",
   "quests-completed-tab", "quests-completed-panel", "quests-completed-empty"
@@ -355,6 +355,14 @@ function clearRubble() {
   }
   state.resolved.add("rubble");
   log("Завал разобран. Открылась короткая тропа в лагерь.");
+}
+
+function isLightLow() {
+  return state.light <= 2;
+}
+
+function needsLightRefill() {
+  return state.light < state.maxLight;
 }
 
 function canDepart() {
@@ -858,7 +866,7 @@ function renderLight() {
     const detail = state.oilUsed ? "Пусто" : restored ? `Свет +${restored}` : "Фонарь полон";
     oil = button("Долить масло", "oil", { detail, disabled: !canUseOil() });
   }
-  return `<div class="light-card${state.light <= 2 ? " low" : ""}">
+  return `<div class="light-card${isLightLow() ? " low" : ""}">
     <div class="light-caption"><span class="lantern" aria-hidden="true"></span><span>Запас фонаря</span><strong>${state.light} / ${state.maxLight}</strong></div>
     <div class="light-track" aria-hidden="true">${Array.from({ length: state.maxLight }, (_, i) =>
       `<span class="${i < state.light ? "lit" : ""}${i >= BASE_LIGHT ? " extra" : ""}"></span>`
@@ -919,7 +927,7 @@ function renderDetails() {
   const inCamp = state.view === "camp";
   const campMap = inCamp ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
-    const needsRest = state.light < state.maxLight || state.health < MAX_HEALTH || state.stamina < MAX_STAMINA;
+    const needsRest = needsLightRefill() || state.health < MAX_HEALTH || state.stamina < MAX_STAMINA;
     show(`<p class="description">${needsRest ? "У костра можно восстановить здоровье, свет и силы." : "Выберите место на сцене."}</p>
       <div class="camp-footer">${renderLight()}${result}${campMap}</div>`);
     return;
@@ -990,7 +998,7 @@ function renderNavigation() {
 
 function renderHud() {
   const resources = [
-    { id: "light", label: "Свет", value: state.light, max: state.maxLight, low: state.light <= 2 },
+    { id: "light", label: "Свет", value: state.light, max: state.maxLight, low: isLightLow() },
     { id: "health", label: "Здоровье", value: state.health, max: MAX_HEALTH },
     { id: "stamina", label: "Запас сил", value: state.stamina, max: MAX_STAMINA },
     { id: "metal", label: "Металл", value: state.metal, carried: carriedMetal() }
@@ -1315,7 +1323,9 @@ function renderScene() {
 }
 
 function renderCampSpots() {
-  elements["camp-light-hint"].hidden = state.light !== 0;
+  const hint = elements["camp-light-hint"];
+  hint.hidden = !needsLightRefill();
+  hint.classList.toggle("low", isLightLow());
   for (const hotspot of elements["camp-spots"].querySelectorAll("button")) {
     hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === state.campSection);
   }
@@ -1410,19 +1420,40 @@ elements["journal-panel"].addEventListener("click", event => {
   if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
 });
 
-document.addEventListener("click", event => {
-  const target = event.target.closest("button[data-action]");
-  if (!target || target.disabled) return;
-  const { action, value } = target.dataset;
-  const wasFocused = document.activeElement === target;
-  const choosingRoute = action === "select" && elements.details.contains(target);
+function performAction(action, value) {
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
     actions[action](value);
     saveProgress(true);
     render();
-  } else return;
+  } else return false;
+  return true;
+}
+
+elements["departure-dialog"].addEventListener("submit", event => {
+  event.preventDefault();
+  const action = event.submitter?.value;
+  event.currentTarget.close();
+  if (state.view !== "location-map" || (action !== "camp" && action !== "enter")) return;
+  performAction(action);
+  const next = action === "camp" ? elements["nav-camp"] : elements["details-body"].querySelector(".action.primary:enabled");
+  next?.focus({ preventScroll: true });
+});
+
+document.addEventListener("click", event => {
+  const target = event.target.closest("button[data-action]");
+  if (!target || target.disabled) return;
+  const { action, value } = target.dataset;
+  if (action === "enter" && state.view === "location-map" && needsLightRefill()) {
+    const dialog = elements["departure-dialog"];
+    elements["departure-light"].textContent = `${state.light} / ${state.maxLight}`;
+    dialog.showModal();
+    return;
+  }
+  const wasFocused = document.activeElement === target;
+  const choosingRoute = action === "select" && elements.details.contains(target);
+  if (!performAction(action, value)) return;
   if (wasFocused && !target.isConnected) {
     const buttons = [...document.querySelectorAll("button[data-action]:enabled:not([hidden])")];
     const equivalent = buttons.find(button => button.dataset.action === action && button.dataset.value === value);
