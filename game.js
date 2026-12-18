@@ -103,6 +103,7 @@ const elements = Object.fromEntries([
 
 let state;
 let heroOpen = false;
+let selectedHeroSlot = null;
 let worldMapOpen = false;
 let questJournal;
 
@@ -492,8 +493,7 @@ function craftHook() {
   if (state.view !== "camp" || !state.storedRope || state.hookCrafted) return;
   state.storedRope = false;
   state.hookCrafted = true;
-  state.equipment = "hook";
-  log("Крюк собран и экипирован. Теперь в лагере можно выбрать снаряжение для вылазки.");
+  log("Крюк собран.");
 }
 
 function equip(item) {
@@ -558,6 +558,15 @@ function button(label, action, { detail = "", value = "", primary = false, disab
   return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${action}" data-value="${value}"${pressedAttribute}${disabled ? " disabled" : ""}>
     <span>${label}</span>${detail ? `<small>${detail}</small>` : primary ? '<span class="action-arrow" aria-hidden="true">→</span>' : ""}
   </button>`;
+}
+
+function renderEquipmentOptions() {
+  if (!state.hookCrafted) return "";
+  if (state.view !== "camp") return '<p class="description">Сменить инструмент можно в лагере.</p>';
+  const choices = Object.entries(EQUIPMENT).map(([value, item]) =>
+    button(item.name, "equip", { detail: item.detail, value, pressed: state.equipment === value })
+  ).join("");
+  return `<div class="equipment-options" role="group" aria-label="Выбор снаряжения">${choices}</div>`;
 }
 
 function statusRow([label, value, tone = ""]) {
@@ -691,18 +700,15 @@ function describeCamp() {
         ["Трос для крюка", state.storedRope ? "1" : state.hookCrafted ? "Использован" : "Нет"],
         ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""]
       ],
-      buttons: []
+      buttons: [renderEquipmentOptions()]
     };
   }
   if (state.hookCrafted) {
-    const choices = Object.entries(EQUIPMENT).map(([value, item]) =>
-      button(item.name, "equip", { detail: item.detail, value, pressed: state.equipment === value })
-    ).join("");
     return {
       title: "Мастерская",
-      text: "Возьмите один предмет на вылазку.",
-      rows: [],
-      buttons: [`<div class="equipment-options" role="group" aria-label="Выбор снаряжения">${choices}</div>`]
+      text: "Инструмент для вылазки можно выбрать в кладовой или на вкладке «Герой».",
+      rows: [["Крюк", "Собран", "good"]],
+      buttons: []
     };
   }
   if (state.storedRope) {
@@ -859,55 +865,87 @@ function describeBattle() {
   };
 }
 
-function renderLight() {
-  let oil = "";
-  if (state.view === "region" && state.equipment === "oil") {
-    const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
-    const detail = state.oilUsed ? "Пусто" : restored ? `Свет +${restored}` : "Фонарь полон";
-    oil = button("Долить масло", "oil", { detail, disabled: !canUseOil() });
-  }
-  return `<div class="light-card${isLightLow() ? " low" : ""}">
-    <div class="light-caption"><span class="lantern" aria-hidden="true"></span><span>Запас фонаря</span><strong>${state.light} / ${state.maxLight}</strong></div>
-    <div class="light-track" aria-hidden="true">${Array.from({ length: state.maxLight }, (_, i) =>
-      `<span class="${i < state.light ? "lit" : ""}${i >= BASE_LIGHT ? " extra" : ""}"></span>`
-    ).join("")}</div>
-    ${oil}
-  </div>`;
+function renderOilAction() {
+  if (state.view !== "region" || state.equipment !== "oil") return "";
+  const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
+  const detail = state.oilUsed ? "Пусто" : restored ? `Свет +${restored}` : "Фонарь полон";
+  return button("Долить масло", "oil", { detail, disabled: !canUseOil() });
+}
+
+function describeHeroSlots() {
+  const tool = EQUIPMENT[state.equipment];
+  return {
+    head: { label: "Голова", icon: "hood" },
+    amulet: { label: "Амулет", icon: "amulet" },
+    armor: { label: "Броня", icon: "armor" },
+    light: {
+      label: "Фонарь", item: hasLens() ? "С линзой" : "Обычный", icon: "lantern",
+      rows: [["Запас света", `${state.light} / ${state.maxLight}`]]
+    },
+    weapon: {
+      label: "Оружие", item: "Меч", icon: "sword",
+      rows: [["Урон мечом", STRIKE_DAMAGE], ["Расход сил за удар", STRIKE_STAMINA]]
+    },
+    tool: {
+      label: "Инструмент", item: tool?.name, icon: tool ? state.equipment : "tool",
+      text: tool?.detail
+    }
+  };
 }
 
 function renderHero() {
-  const lens = hasLens() ? "С линзой" : "Обычный";
-  const equipment = state.equipment ? EQUIPMENT[state.equipment].name : "Пусто";
-  const slots = [
-    ["Голова", "Пусто", "head"],
-    ["Броня", "Пусто", "armor"],
-    ["Оружие", "Меч", "weapon"],
-    ["Амулет", "Пусто", "amulet"],
-    ["Фонарь", lens, "light"],
-    ["Инструмент", equipment, "tool"]
+  const stats = [
+    { id: "health", label: "Здоровье", value: state.health, max: MAX_HEALTH, icon: "assets/resources/health.png" },
+    { id: "stamina", label: "Запас сил", value: state.stamina, max: MAX_STAMINA, icon: "assets/resources/stamina.png" },
+    { id: "damage", label: "Урон мечом", value: STRIKE_DAMAGE, icon: "assets/hero/damage.webp" }
   ];
   return `<div class="hero-sheet">
-    <div class="hero-toolbar">
-      <button class="icon-button" type="button" data-close-hero aria-label="Закрыть меню героя">×</button>
-    </div>
     <div class="hero-loadout">
       <div class="hero-figure">
         <img class="hero-portrait" src="assets/hero-traveler.png" alt="Путник в походном плаще" width="1024" height="1536">
       </div>
-      ${slots.map(([label, value, slot]) => `<div class="hero-slot${value === "Пусто" ? " empty" : ""}" data-slot="${slot}">
-        <span>${label}</span><strong>${value}</strong>
+      ${Object.entries(describeHeroSlots()).map(([slot, { label, item, icon }]) => `
+        <button class="hero-card hero-slot${item ? "" : " empty"}" type="button" data-slot="${slot}"
+          aria-pressed="${slot === selectedHeroSlot}" aria-controls="details-body">
+          <img class="hero-slot-art" src="assets/hero/${icon}.webp" alt="" width="192" height="192">
+          <span class="hero-slot-label"><span>${label}</span><strong>${item ?? "Пусто"}</strong></span>
+        </button>`).join("")}
+    </div>
+    <div class="hero-stats" role="group" aria-label="Характеристики героя">
+      ${stats.map(({ id, label, value, max, icon }) => `<div class="hero-card hero-stat" data-stat="${id}">
+        <img class="hero-stat-icon" src="${icon}" alt="" width="48" height="48">
+        <span class="hero-stat-label">${label}</span>
+        <strong class="hero-stat-value">${max === undefined ? value : `${value} / ${max}`}</strong>
+        ${max === undefined ? "" : `<span class="stat-meter" style="--fill:${value / max * 100}%" aria-hidden="true"></span>`}
       </div>`).join("")}
     </div>
-    <dl class="hero-stats">
-      <div><dt>Здоровье</dt><dd>${state.health} / ${MAX_HEALTH}</dd></div>
-      <div><dt>Запас сил</dt><dd>${state.stamina} / ${MAX_STAMINA}</dd></div>
-      <div><dt>Урон мечом</dt><dd>${STRIKE_DAMAGE}</dd></div>
-    </dl>
   </div>`;
+}
+
+function renderHeroDetails() {
+  const slot = describeHeroSlots()[selectedHeroSlot];
+  const footer = state.view === "camp"
+    ? `<div class="camp-footer">${button("На карту", "worldMap", { primary: true })}</div>` : "";
+  if (!slot) return `<p class="description">Выберите слот экипировки.</p>${footer}`;
+  const options = selectedHeroSlot === "tool" ? renderEquipmentOptions() : "";
+  const text = options && state.view === "camp" ? "" : slot.text ?? "В этом слоте нет экипированного предмета.";
+  return `<section aria-labelledby="hero-slot-title">
+    <header class="details-heading">
+      <div class="kicker">${slot.label}</div>
+      <div class="details-title"><h3 id="hero-slot-title">${slot.item ?? "Пусто"}</h3></div>
+    </header>
+    ${slot.rows ? `<ul class="status-list">${slot.rows.map(statusRow).join("")}</ul>`
+      : text && `<p class="description">${text}</p>`}
+    ${options ? `<div class="hero-equipment-options">${options}</div>` : ""}
+  </section>${footer}`;
 }
 
 function renderDetails() {
   const body = elements["details-body"];
+  if (heroOpen) {
+    body.innerHTML = renderHeroDetails();
+    return;
+  }
   const result = state.lastResult ? '<p class="action-result"></p>' : "";
   const show = markup => {
     body.innerHTML = markup;
@@ -929,7 +967,7 @@ function renderDetails() {
   if (inCamp && state.campSection === null) {
     const needsRest = needsLightRefill() || state.health < MAX_HEALTH || state.stamina < MAX_STAMINA;
     show(`<p class="description">${needsRest ? "У костра можно восстановить здоровье, свет и силы." : "Выберите место на сцене."}</p>
-      <div class="camp-footer">${renderLight()}${result}${campMap}</div>`);
+      <div class="camp-footer">${result}${campMap}</div>`);
     return;
   }
 
@@ -971,12 +1009,12 @@ function renderDetails() {
     ${details.feature ? `${details.feature}${description}` : ""}
     <ul class="status-list">${details.rows.map(statusRow).join("")}</ul>
     ${result}
-    <div class="actions">${details.buttons.join("")}</div>
+    <div class="actions">${details.buttons.join("")}${renderOilAction()}</div>
     ${details.directions?.length ? `<section class="next-routes" aria-label="Идти дальше">
       <h3>Идти дальше</h3>
       ${details.directions.join("")}
     </section>` : ""}
-    ${inCamp ? `<div class="camp-footer">${renderLight()}${campMap}</div>` : renderLight()}`);
+    ${inCamp ? `<div class="camp-footer">${campMap}</div>` : ""}`);
 }
 
 function renderNavigation() {
@@ -1341,9 +1379,9 @@ function closeCampSection() {
   elements["details-body"].scrollTop = 0;
 }
 
-function render({ showWorldMap = false } = {}) {
+function render({ showWorldMap = false, showHero = false } = {}) {
   if (questJournal?.run !== state) questJournal = { run: state, tab: "current", tracked: null };
-  heroOpen = false;
+  heroOpen = showHero;
   worldMapOpen = showWorldMap;
   renderNavigation();
   renderHud();
@@ -1382,8 +1420,10 @@ elements.details.addEventListener("click", event => {
 
 function setHeroOpen(open) {
   heroOpen = open;
+  selectedHeroSlot = null;
   renderNavigation();
   renderScene();
+  renderDetails();
   renderQuestHints();
   const target = open ? elements["hero-panel"] : elements["nav-hero"];
   target.focus({ preventScroll: true });
@@ -1392,7 +1432,19 @@ function setHeroOpen(open) {
 elements["nav-hero"].addEventListener("click", () => setHeroOpen(!heroOpen));
 
 elements["hero-panel"].addEventListener("click", event => {
-  if (event.target.closest("[data-close-hero]")) setHeroOpen(false);
+  const control = event.target.closest("button[data-slot]");
+  if (!control) return;
+  const { slot } = control.dataset;
+  selectedHeroSlot = slot === selectedHeroSlot ? null : slot;
+  for (const button of elements["hero-panel"].querySelectorAll("button[data-slot]")) {
+    button.setAttribute("aria-pressed", button.dataset.slot === selectedHeroSlot);
+  }
+  renderDetails();
+  elements["details-body"].scrollTop = 0;
+});
+
+elements.scene.closest(".playfield").addEventListener("keydown", event => {
+  if (heroOpen && event.key === "Escape") setHeroOpen(false);
 });
 
 for (const tab of ["current", "completed"]) {
@@ -1426,7 +1478,7 @@ function performAction(action, value) {
   } else if (Object.hasOwn(actions, action)) {
     actions[action](value);
     saveProgress(true);
-    render();
+    render(action === "equip" ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
   } else return false;
   return true;
 }
