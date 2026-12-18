@@ -3,55 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#151612">
+  <meta name="theme-color" content="#141413">
   <title>Chronicle of the Dark Lands</title>
   <link rel="stylesheet" href="styles.css">
   <script src="progress.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">✧</span>
-        <span>Chronicle <i>of the</i><br>Dark Lands</span>
+  <h1 id="scene-title" class="screen-title"></h1>
+  <div class="game-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <nav class="game-nav" aria-label="Разделы игры">
+          <button class="nav-tab" id="map-world" type="button" data-action="worldMap" data-value="" aria-controls="scene" aria-pressed="false" disabled>
+            <span class="nav-icon nav-icon-world" aria-hidden="true"></span><span>Мир</span>
+          </button>
+          <button class="nav-tab" id="map-location" type="button" data-action="locationMap" data-value="" aria-controls="scene" aria-pressed="true">
+            <span class="nav-icon nav-icon-location" aria-hidden="true"></span><span>Локация</span>
+          </button>
+          <button class="nav-tab" id="nav-camp" type="button" data-action="camp" data-value="" aria-pressed="false" aria-controls="scene" disabled>
+            <span class="nav-icon nav-icon-camp" aria-hidden="true"></span><span>Лагерь</span>
+          </button>
+          <button class="nav-tab" id="nav-hero" type="button" aria-pressed="false" aria-controls="hero-panel">
+            <span class="nav-icon nav-icon-hero" aria-hidden="true"></span><span>Герой</span>
+          </button>
+        </nav>
+        <div class="hud" id="hud" aria-label="Ресурсы игрока"></div>
+        <button class="progress-button icon-button" id="progress-button" type="button" title="Прогресс и контрольные точки" aria-label="Прогресс и контрольные точки" aria-haspopup="dialog">↺</button>
       </div>
-      <div class="hud" id="hud" aria-label="Ресурсы игрока"></div>
-      <button class="progress-button icon-button" id="progress-button" type="button" title="Прогресс и контрольные точки" aria-label="Прогресс и контрольные точки" aria-haspopup="dialog">↺</button>
-    </div>
-  </header>
+    </header>
 
-  <main class="layout">
-    <div class="page-heading">
-      <div>
-        <ol class="chapters" id="chapters" aria-label="Этапы игры"></ol>
-        <h1 id="scene-title"></h1>
+    <main>
+      <div class="playfield">
+        <section class="scene" id="scene" aria-labelledby="scene-title">
+          <div class="scene-content" id="scene-content">
+            <div class="map-art" aria-hidden="true"></div>
+            <div class="camp-spots" id="camp-spots" role="group" aria-label="Места в лагере" hidden>
+              <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">Костёр</button>
+              <button class="camp-spot" type="button" data-camp-section="storage" aria-controls="details" aria-pressed="false">Кладовая</button>
+              <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Мастерская</button>
+            </div>
+            <div class="map-plot" id="map-plot">
+              <canvas class="routes" id="routes" aria-hidden="true"></canvas>
+              <div class="pins" id="pins" role="group" aria-label="Точки на карте"></div>
+            </div>
+            <div class="scene-tag" id="scene-tag"></div>
+            <div class="scene-compass" aria-hidden="true"><span>С</span><span></span></div>
+            <div class="legend" id="legend"></div>
+            <div class="encounter" id="encounter" hidden></div>
+          </div>
+          <div class="hero-panel" id="hero-panel" role="group" aria-label="Снаряжение и характеристики" tabindex="-1" hidden></div>
+        </section>
+
+        <aside class="details" id="details" aria-labelledby="actions-title" tabindex="-1">
+          <h2 class="panel-title" id="actions-title">Действия</h2>
+          <div class="details-body" id="details-body"></div>
+        </aside>
+        <aside class="journal" id="journal-panel" aria-labelledby="journal-title" tabindex="0">
+          <h2 class="panel-title" id="journal-title">Журнал</h2>
+          <div class="objective" id="objective"></div>
+          <ol class="quest-list" id="quest-list" aria-label="Задания"></ol>
+          <h3 class="journal-events-title">События</h3>
+          <ol class="journal-events" id="journal"></ol>
+        </aside>
       </div>
-      <div class="objective" id="objective"></div>
-    </div>
 
-    <div class="playfield">
-      <section class="scene" id="scene" aria-labelledby="scene-title">
-        <div class="map-art" id="map-art" aria-hidden="true"></div>
-        <canvas class="routes" id="routes" aria-hidden="true"></canvas>
-        <div class="pins" id="pins" role="group" aria-label="Точки на карте"></div>
-        <div class="scene-tag" id="scene-tag"></div>
-        <div class="scene-compass" aria-hidden="true"><span>С</span><span>✧</span></div>
-        <div class="legend" id="legend"></div>
-        <div class="encounter" id="encounter" hidden></div>
-      </section>
-
-      <aside class="details" id="details" aria-label="Доступные действия"></aside>
-    </div>
-
-    <section class="journal" aria-labelledby="journal-title">
-      <h2 id="journal-title"><span aria-hidden="true">≡</span> Журнал</h2>
-      <ol id="journal"></ol>
-    </section>
-    <div class="sr-only" id="announcement" role="status"></div>
-  </main>
-  <dialog class="progress-dialog" id="progress-dialog" aria-labelledby="progress-title">
-    <div class="progress-heading">
+      <div class="sr-only" id="announcement" role="status"></div>
+    </main>
+  </div>
+  <dialog class="game-dialog progress-dialog" id="progress-dialog" aria-labelledby="progress-title">
+    <div class="dialog-heading">
       <h2 id="progress-title">Прогресс</h2>
       <button class="icon-button" id="progress-close" type="button" aria-label="Закрыть меню">×</button>
     </div>

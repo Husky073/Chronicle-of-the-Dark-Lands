@@ -5,21 +5,23 @@
 ## Как пройти
 
 1. Выберите соседнюю точку на карте или в списке «Идти дальше» и подтвердите переход. После прибытия остаётся выбранной текущая точка. Нажмите «Исследовать локацию», чтобы открыть местные действия, или продолжайте путь. В прологе можно разобрать завал или пройти к лагерю через старый пост.
-2. Откройте глобальную карту и войдите в Сумеречный лес или Седой карьер.
+2. Прибытие в лагерь завершает пролог и открывает вкладки «Лагерь» и «Мир». Пополните фонарь у костра. На карте мира откройте Чернолесье, затем выберите Сумеречный лес или Седой карьер на карте локации.
 3. Исследуйте точку, чтобы собрать детали, поднять ящик или начать бой. Цифры на переходах показывают расход света. Панель точки показывает, сколько света потребуется для возвращения к выходу.
    В бою обычный удар расходует 1 силу, а вспышка — 2 силы и срывает подготовленную атаку. «Перевести дух» восстанавливает до 2 сил и отдаёт ход противнику. Враг либо готовит удар на 4 урона, либо защищается и получает на 2 урона меньше.
-4. Вернитесь к выходу региона и нажмите «Вернуться в лагерь». В лагере установите линзу за две детали. Дополнительные ячейки появятся на индикаторе фонаря, его ёмкость вырастет с 5 до 7.
+4. Вернитесь к выходу региона и нажмите «Вернуться в лагерь». В мастерской установите линзу за две детали. Карточка отметит установку, фонарь получит семь ячеек, а журнал покажет задание на трос.
 
-5. После установки линзы снова откройте глобальную карту и отправляйтесь в Седой карьер. Пройдите через Каменный мост и Отвал в Нижнюю штольню. Три перехода туда, сбор троса и три перехода обратно требуют ровно 7 единиц света. Металл на Отвале можно забрать в другой вылазке.
+5. Пополните фонарь у костра после установки линзы и отправляйтесь в Седой карьер. Пройдите через Каменный мост и Отвал в Нижнюю штольню. Три перехода туда, сбор троса и три перехода обратно требуют ровно 7 единиц света. Металл на Отвале можно забрать в другой вылазке.
 6. Донесите трос до лагеря и соберите крюк в мастерской. После сборки в лагере можно выбрать один предмет на вылазку.
    - **Крюк** даёт доступ к спуску из штольни к выходу за 1 свет. На карте он отмечен стрелкой.
    - **Маслёнка** пополняет фонарь на 2 света до его максимальной ёмкости. Кнопка «Долить масло» находится под шкалой фонаря. Маслёнка пополняется к следующей вылазке.
 
 В лагере можно **восстановить мост в Сумеречном лесу** за 4 металла. После ремонта переход между Опушкой и Просекой стоит 1 свет в любую сторону. Мост остаётся открытым во всех следующих вылазках этого прохождения.
 
+Открытый «Журнал» показывает цель, задания и последние события. В шапке находятся вкладки «Мир», «Локация», «Лагерь» и «Герой». Во время вылазки «Локация» возвращает к текущему маршруту, а «Лагерь» доступен у выхода. «Герой» показывает портрет, слоты снаряжения и текущие характеристики в центральном блоке.
+
 За Просекой находится **Дальний склад**. В каждой вылазке там можно поднять ящик с 4 металлами за 1 свет. Пока ящик на руках, каждый переход расходует на 1 свет больше. Цена обратного пути с грузом показывается до подъёма. Ящик можно оставить в текущей точке без расхода света и позже снова поднять за 1 свет. Металл из ящика засчитывается при возвращении в лагерь.
 
-После первой доставки ящика на глобальной карте у Сумеречного леса появляется отметка **«Патруль на мосту»**. Патруль атакует только при переходе от Просеки к Опушке с ящиком и начинает с защиты. Свет за переход расходуется после победы. Чтобы избежать боя, можно вернуться через Перекрёсток или оставить ящик перед мостом.
+После первой доставки ящика на карте локации у Сумеречного леса появляется отметка **«Патруль на мосту»**. Патруль атакует только при переходе от Просеки к Опушке с ящиком и начинает с защиты. Свет за переход расходуется после победы. Чтобы избежать боя, можно вернуться через Перекрёсток или оставить ящик перед мостом.
 
 При возвращении в лагерь сохраняются текущие здоровье, свет и силы. Нажмите «Костёр», чтобы восстановить все три ресурса. С ненулевым запасом света и здоровья можно отправиться в вылазку с частично заполненными шкалами. Если фонарь гаснет вдали от выхода, добыча вылазки теряется. К выходу можно прибыть с нулевым запасом света.
 
@@ -30,9 +32,38 @@
 - **Игрок** продолжает обычное прохождение с автосохранением и контрольной точкой в лагере.
 - **Разработчик** использует отдельное сохранение. При первом переключении оно копируется из прохождения игрока. В меню можно менять металл на складе и на руках, здоровье, свет и запас сил, а также загрузить готовую точку у лагеря, после линзы, после сборки крюка и ремонта моста, на Дальнем складе или перед патрулём.
 
+Чтобы сравнить два состояния, загрузите в режиме разработчика «Лагерь после пролога» и «Линза установлена». В каждом состоянии нажмите «Мастерская» на сцене.
+
 ## Временные иллюстрации
 
-Фоны созданы встроенным ImageGen. Ниже сохранены промпты для замены иллюстраций в следующих итерациях.
+Иллюстрации созданы встроенным ImageGen. `continental-map.png` — фон карты мира, `world-atlas.png` — карта Чернолесья. `camp-workshop.png` и `lantern-lens.png` основаны на референсе лагеря, а `hero-traveler.png` — на референсе героя.
+
+<details>
+<summary>Карта мира из референса</summary>
+
+Use case: precise-object-edit. Input image 1 is the edit target. Reconstruct the world-map artwork from the provided original dark fantasy game reference as a clean landscape frame with approximately 3:2 aspect ratio. Remove the entire top navigation bar, seven floating label plaques, all letters, icons and outlines, and the entire large preview card in the bottom-right corner. Inpaint the scenery under each label and the card, continuing the fields, trails, trees, rocks, rivers and mist naturally. Crop only the header area, then reframe the resulting scene to 3:2 while keeping all major landmarks visible and in their same relative positions. Preserve the original composition: mirror-blue lake with ruins on the left, old stone fortress on forested upper-left hill, river settlement in lower left, central dense dark conifer forest with ancient gate ruins and hanging red banner, snowy mountain chain and old mountain fort in upper right, foggy distant lands along the far right, golden fields and windmill in lower middle. Maintain cohesive painterly cartographic terrain, muted forest greens and natural blue-gray and ochre lighting. This is only the art substrate for a working browser interface. No UI, no text, no map markers, no borders, no watermark or inset images.
+
+</details>
+
+<details>
+<summary>Карта Чернолесья и герой</summary>
+
+**Карта.** Use case: stylized-concept. Landscape 4:3 edge-to-edge world-map artwork for an original dark-fantasy game. Image 1 is a style and wide aerial perspective reference. Paint continuous explorable terrain with detailed, physically plausible painterly relief and the reference’s dusky green, gray-blue and ochre palette. On the left, a dense evergreen forest with a recognizable old ruined watchtower and a path to a clearing, centered around 30 percent across and 42 percent down. On the right, a visible medieval slate quarry carved in stepped stone benches with a small wooden hoist and access road, centered around 72 percent across and 51 percent down, backed by rugged mountains. A silvery river and old bridge link the forest foothills to the golden foreground, with a very small travelers’ camp at roughly 45 percent across and 77 percent down. Readable terrain features separated spatially, atmospheric natural light, mist on distant peaks, the map should feel inhabited but show no figures. All canvas is scenery, with no interface, text, logos, markers, border, inset, typography or watermark.
+
+**Герой.** Use case: stylized-concept. A full-body item-menu character portrait from an original dark-fantasy game. Image 1 is the costume and medium reference, focus on the lone traveler in the right panel. Isolated standing adult traveler, facing almost forward in a reserved grounded posture, in a worn olive hood and mantle, muted dark red scarf, leather jerkin over modest weathered steel chest armor, travel boots. A simple sheathed sword at the hip. Detailed realistic painted rendering, restrained warm rim light, aged leather and fabric, readable silhouette. Full body visible from hood to boots, centered in a narrow portrait crop with a little breathing room around the outer silhouette, transparent surrounding alpha with no scenery, panel, floor, text, glow, icons, decorative frame or watermark.
+
+</details>
+
+<details>
+<summary>Лагерь и линза из референса</summary>
+
+**Фон лагеря.** Use case: precise-object-edit. Asset type: edge-to-edge illustration for an interactive dark fantasy camp. Input image 1 is the edit target. Extract the large left-hand camp scene and completely remove the upper game navigation and entire right interface panel by cropping them out. Remove the three floating text plaques and all gold building outlines from the illustration, reconstructing the wood, crates, and ground under them. Preserve the illustration’s specific scene and arrangement: fire and tripod at the lower left, crate shelter behind it, traveler with back to camera in lower center, clearly recognizable wooden workshop with lantern, anvil, and tool wall on the right, distant arch ruins, mountain and dusky sky. Preserve the camera angle, atmospheric painted realism, composition, and muted cool colors against warm fire and lantern. Frame it as one landscape image with the scene filling the canvas, about 4:3. Keep the workshop and left shelter in frame. Fresh in-game button labels will be overlaid in code. Output artwork only, with no lettering, border, outlines, icons, panels, compass, layout or watermark.
+
+**Линза.** Use case: stylized-concept. Asset type: square item portrait for the lantern lens upgrade in the provided original dark fantasy game reference. Image 1 is the reference. Isolate the physical object depicted in the small item thumbnail at the top right: a single thick, convex lantern lens in an aged antique brass ring, leaning at a three-quarter angle on folded coarse cloth on a dark wooden bench. Subtle cold blue reflections on the glass and restrained warm highlights on the brass, painterly physical realism matching the reference. Compose the object large and centered with a little breathing room for a square crop. This is a separate piece of object artwork. Only the lens, cloth and shadowed bench are visible, with no game window, letters, border, card, symbols, or other items.
+
+**Лагерь без персонажа.** Use case: precise-object-edit. Input image 1 is the edit target. Remove the one standing, hooded human figure in the center foreground, including their clothing, weapons, shadow and any artifacts of their silhouette. Inpaint the occluded central area with the existing gravel path, grasses and rocks leading into the small center tent. Continue the left tripod behind the figure where appropriate. The camp is completely empty of people, characters and silhouettes. Preserve the exact 4:3 framing, perspective, relative positions and recognizable details of the surrounding camp as closely as possible. The campfire at lower left, crates and shelter on the left and workshop with the lit lantern, anvil and tool wall on the right must stay at their original positions because game buttons are anchored over them. Keep the lighting, sky, ruined arch, mountains, trees, tent and painterly rendering consistent with image 1. No game UI, text, icons, border or watermark. Change only the figure and the pixels necessary to reconstruct the area behind it.
+
+</details>
 
 <details>
 <summary>camp.jpg</summary>
