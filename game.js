@@ -42,7 +42,7 @@ const prologue = {
   },
   paths: [
     ["trail", "fork", 1], ["fork", "rubble", 1], ["fork", "hollow", 1],
-    ["hollow", "post", 1], ["post", "camp", 2], ["rubble", "camp", 1]
+    ["hollow", "post", 1], ["post", "camp", 2], ["rubble", "camp", 1, "rubble"]
   ]
 };
 
@@ -94,15 +94,17 @@ const worldRegions = [
 
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
-  "scene-tag", "legend", "details", "details-body", "journal", "announcement", "encounter",
-  "camp-spots", "nav-camp", "nav-hero", "quest-list", "map-world", "map-location"
+  "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
+  "camp-spots", "nav-camp", "nav-hero", "map-world", "map-location",
+  "quest-list", "completed-quest-list", "quests-current-tab", "quests-completed-tab",
+  "quests-current-panel", "quests-completed-panel", "quests-current-empty", "quests-completed-empty"
 ].map(id => [id, document.getElementById(id)]));
 
 let state;
 let heroOpen = false;
 let worldMapOpen = false;
 
-function freshRun(message = "Фонарь полон. Доберитесь до лагеря по северному тракту.") {
+function freshRun(message = "") {
   return {
     view: "prologue",
     campSection: null,
@@ -128,13 +130,12 @@ function freshRun(message = "Фонарь полон. Доберитесь до 
     resolved: new Set(),
     battle: null,
     previousPoint: null,
-    journal: [message]
+    lastResult: message
   };
 }
 
 function log(message) {
-  state.journal.unshift(message);
-  state.journal = state.journal.slice(0, 3);
+  state.lastResult = message;
 }
 
 function currentMap() {
@@ -172,7 +173,7 @@ function expeditionLoot() {
 }
 
 function bridgePatrolWaiting() {
-  return state.crateDelivered && !state.resolved.has(BRIDGE_PATROL);
+  return state.bridgeRestored && state.crateDelivered && !state.resolved.has(BRIDGE_PATROL);
 }
 
 function isLoadedBridgeReturn(edge) {
@@ -192,10 +193,10 @@ function links(point, map = currentMap(), loaded = carryingCrate()) {
   });
 }
 
-function routeBlocked(from, to, kind) {
+function routeBlocked(kind) {
   if (kind === "descent") return !hookEquipped();
   if (kind === "bridge") return !state.bridgeRestored;
-  return state.view === "prologue" && from === "rubble" && to === "camp" && !state.resolved.has("rubble");
+  return kind === "rubble" && !state.resolved.has("rubble");
 }
 
 function routeToExit(map = currentMap(), { from = state.point, loaded = carryingCrate() } = {}) {
@@ -208,7 +209,7 @@ function routeToExit(map = currentMap(), { from = state.point, loaded = carrying
     if (visited.has(step.point)) continue;
     visited.add(step.point);
     for (const edge of links(step.point, map, loaded)) {
-      if (routeBlocked(step.point, edge.to, edge.kind)) continue;
+      if (routeBlocked(edge.kind)) continue;
       queue.push({ point: edge.to, light: step.light + edge.light });
     }
   }
@@ -232,7 +233,8 @@ function finishExpedition() {
   if (state.view !== "region" || state.point !== currentMap().exit || state.battle) return;
   const loot = expeditionLoot();
   const metal = carriedMetal();
-  const firstCrate = carryingCrate() && !state.crateDelivered;
+  const deliveredCrate = carryingCrate();
+  const firstCrate = deliveredCrate && !state.crateDelivered;
   state.metal += metal;
   if (metal > 0) state.recovered = true;
   if (state.carriedRope) state.storedRope = true;
@@ -240,7 +242,11 @@ function finishExpedition() {
   let message = loot
     ? `Добыча доставлена в лагерь — ${loot}.`
     : "Вы вернулись в лагерь.";
-  if (firstCrate) message += " На карте локации отмечен патруль у моста.";
+  if (deliveredCrate) {
+    const amount = metal === CRATE_METAL ? `${metal} металла` : `${metal} ед. металла`;
+    message = `Ящик доставлен. На склад добавлено ${amount}.`;
+  }
+  if (firstCrate) message += " На карте Сумеречного леса отмечен патруль у моста.";
   enterCamp(message);
 }
 
@@ -252,11 +258,11 @@ function failTrip(reason) {
   }
 }
 
-function moveTo(to) {
+function moveTo(to, previousResult = "") {
   const map = currentMap();
   if (!map || state.battle) return;
   const edge = links(state.point, map).find(path => path.to === to);
-  if (!edge || state.light < edge.light || routeBlocked(state.point, to, edge.kind)) return;
+  if (!edge || state.light < edge.light || routeBlocked(edge.kind)) return;
   if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
     state.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to };
     log("Патруль преградил обратный путь с ящиком. Свет за переход спишется после боя.");
@@ -279,7 +285,7 @@ function moveTo(to) {
   let arrival = `Вы прибыли в точку «${map.points[to].name}».`;
   if (edge.kind === "descent") arrival = "Вы спустились с крюком к выходу.";
   if (edge.kind === "bridge") arrival = `Вы перешли мост к точке «${map.points[to].name}».`;
-  log(`${arrival} Свет −${edge.light}.`);
+  log(`${previousResult}${arrival} Свет −${edge.light}.`);
 }
 
 function explorePoint() {
@@ -409,8 +415,9 @@ function fightTurn(action) {
       if (battle.crossing) {
         state.resolved.add(BRIDGE_PATROL);
         state.selected = battle.crossing;
-        log("Патруль побеждён. Переход через мост свободен.");
-        moveTo(battle.crossing);
+        const result = "Патруль побеждён. Переход через мост свободен.";
+        log(result);
+        moveTo(battle.crossing, result + " ");
         if (state.point !== battle.crossing) state.selected = state.point;
         return;
       }
@@ -553,7 +560,7 @@ function describeMap() {
   const point = map.points[state.selected];
   const current = state.point === state.selected;
   const edge = links(state.point, map).find(path => path.to === state.selected);
-  const blocked = edge && routeBlocked(state.point, state.selected, edge.kind);
+  const blocked = edge && routeBlocked(edge.kind);
   const resolved = state.resolved.has(state.selected);
   const explored = state.explored.has(state.selected);
   const buttons = [];
@@ -642,7 +649,7 @@ function describeMap() {
   }
 
   const directions = current ? links(state.point, map).map(edge => {
-    const detail = routeBlocked(state.point, edge.to, edge.kind) ? "Закрыто" : `${edge.light}`;
+    const detail = routeBlocked(edge.kind) ? "Закрыто" : `${edge.light}`;
     return button(map.points[edge.to].name, "select", { value: edge.to, detail });
   }) : [];
   return { label: current ? "Вы здесь" : "Точка маршрута", title: point.name, text, rows, buttons, directions };
@@ -723,6 +730,9 @@ function describeQuests() {
 
   return [
     {
+      title: "Северный тракт", done: true, status: "Выполнено", text: "Вы добрались до лагеря."
+    },
+    {
       title: "Линза фонаря", done: hasLens(), status: hasLens() ? "Выполнено" : "В работе",
       text: hasLens() ? `Ёмкость фонаря выросла до ${UPGRADED_LIGHT} единиц света.`
         : state.recovered && state.metal >= UPGRADE_COST ? "Установите линзу в мастерской."
@@ -756,7 +766,7 @@ function describeLocationMap() {
   } else {
     rows.push(["Мост к Просеке", state.bridgeRestored ? "Восстановлен" : "Разрушен", state.bridgeRestored ? "good" : ""]);
     rows.push(["Дальний склад", `Ящик · ${CRATE_METAL} металла`]);
-    if (state.crateDelivered) rows.push(["Патруль на мосту", "Перехватывает ящик на обратном пути", "danger"]);
+    if (bridgePatrolWaiting()) rows.push(["Патруль на мосту", "Перехватывает ящик на обратном пути", "danger"]);
   }
   return {
     preview: state.selected,
@@ -855,13 +865,19 @@ function renderHero() {
 
 function renderDetails() {
   const body = elements["details-body"];
+  const result = state.lastResult ? '<p class="action-result"></p>' : "";
+  const show = markup => {
+    body.innerHTML = markup;
+    if (result) body.querySelector(".action-result").textContent = state.lastResult;
+  };
   if (worldMapOpen) {
-    body.innerHTML = `<section class="world-summary" aria-labelledby="world-region-title">
+    show(`<section class="world-summary" aria-labelledby="world-region-title">
       <div class="world-region-preview" aria-hidden="true"></div>
       <h3 id="world-region-title">${blackwood.name}</h3>
       <p class="description">Лагерь, Сумеречный лес и Седой карьер.</p>
+      ${result}
       ${button("Открыть", "locationMap", { primary: true })}
-    </section>`;
+    </section>`);
     return;
   }
 
@@ -869,8 +885,8 @@ function renderDetails() {
   const campMap = inCamp ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
     const needsRest = state.light < state.maxLight || state.health < MAX_HEALTH || state.stamina < MAX_STAMINA;
-    body.innerHTML = `<p class="description">${needsRest ? "У костра можно восстановить здоровье, свет и силы." : "Выберите место на сцене."}</p>
-      <div class="camp-footer">${renderLight()}${campMap}</div>`;
+    show(`<p class="description">${needsRest ? "У костра можно восстановить здоровье, свет и силы." : "Выберите место на сцене."}</p>
+      <div class="camp-footer">${renderLight()}${result}${campMap}</div>`);
     return;
   }
 
@@ -900,7 +916,7 @@ function renderDetails() {
     details.buttons.push(button("Оставить ящик", "leaveCrate"));
   }
   const description = details.text ? `<p class="description">${details.text}</p>` : "";
-  body.innerHTML = `${details.preview ? `<div class="region-preview" data-region="${details.preview}" aria-hidden="true"></div>` : ""}
+  show(`${details.preview ? `<div class="region-preview" data-region="${details.preview}" aria-hidden="true"></div>` : ""}
     <header class="details-heading">
     ${details.label ? `<div class="kicker">${details.label}</div>` : ""}
     <div class="details-title">
@@ -911,12 +927,13 @@ function renderDetails() {
     </header>
     ${details.feature ? `${details.feature}${description}` : ""}
     <ul class="status-list">${details.rows.map(statusRow).join("")}</ul>
+    ${result}
     <div class="actions">${details.buttons.join("")}</div>
     ${details.directions?.length ? `<section class="next-routes" aria-label="Идти дальше">
       <h3>Идти дальше</h3>
       ${details.directions.join("")}
     </section>` : ""}
-    ${inCamp ? `<div class="camp-footer">${renderLight()}${campMap}</div>` : renderLight()}`;
+    ${inCamp ? `<div class="camp-footer">${renderLight()}${campMap}</div>` : renderLight()}`);
 }
 
 function renderNavigation() {
@@ -973,20 +990,33 @@ function renderJournal() {
     region: regionObjective
   };
   elements.objective.innerHTML = `<small>Цель</small>${state.battle ? "Победите или отступите" : objectives[state.view]}`;
-  elements["quest-list"].innerHTML = describeQuests().map(quest => `<li${quest.done ? ' class="done"' : ""}>
-    <h3>${quest.title}</h3><span>${quest.status}</span><p>${quest.text}</p>
-  </li>`).join("");
-  elements.journal.replaceChildren(...state.journal.map(message => {
-    const item = document.createElement("li");
-    item.textContent = message;
-    return item;
-  }));
+  const quests = describeQuests();
+  for (const [list, empty, done] of [
+    ["quest-list", "quests-current-empty", false],
+    ["completed-quest-list", "quests-completed-empty", true]
+  ]) {
+    const entries = quests.filter(quest => Boolean(quest.done) === done);
+    elements[list].innerHTML = entries.map(quest => `<li${done ? ' class="done"' : ""}>
+      <h3>${quest.title}</h3><span>${quest.status}</span><p>${quest.text}</p>
+    </li>`).join("");
+    elements[empty].hidden = entries.length > 0;
+  }
+}
+
+function showQuestTab(tab) {
+  for (const name of ["current", "completed"]) {
+    const selected = name === tab;
+    const control = elements[`quests-${name}-tab`];
+    control.setAttribute("aria-selected", selected);
+    control.tabIndex = selected ? 0 : -1;
+    elements[`quests-${name}-panel`].hidden = !selected;
+  }
 }
 
 function describeRoute(from, to, light, kind) {
   const target = state.point === from ? to : kind !== "descent" && state.point === to ? from : null;
   const cost = transitionCost(light);
-  const blocked = target === from ? routeBlocked(to, from, kind) : routeBlocked(from, to, kind);
+  const blocked = routeBlocked(kind);
   const available = Boolean(target) && !blocked && cost <= state.light;
   return { cost, blocked, available, selected: available && target === state.selected };
 }
@@ -1004,7 +1034,7 @@ function renderWorldPins() {
 
 function renderLocationMapPins() {
   const markers = Object.entries(regions).map(([id, region]) => {
-    const patrol = id === "forest" && state.crateDelivered;
+    const patrol = id === "forest" && bridgePatrolWaiting();
     return `<button class="world-pin" type="button" style="--map-x:${region.x}%;top:${region.y}%"
       data-action="select" data-value="${id}" aria-pressed="${state.selected === id}">
       <span class="atlas-icon ${region.icon}" aria-hidden="true"></span>
@@ -1022,7 +1052,7 @@ function renderPins(map) {
   const pins = Object.entries(map.points).map(([id, point]) => {
     const current = id === state.point;
     const available = neighbors.some(edge =>
-      edge.to === id && edge.light <= state.light && !routeBlocked(state.point, id, edge.kind)
+      edge.to === id && edge.light <= state.light && !routeBlocked(edge.kind)
     );
     const classes = ["pin"];
     if (current) classes.push("current");
@@ -1045,9 +1075,11 @@ function renderPins(map) {
     let label = cost;
     if (kind === "descent") label = blocked ? "Крюк" : `← ${cost}`;
     const watched = kind === "bridge" && !blocked && bridgePatrolWaiting();
-    if (kind === "bridge") label = blocked ? "Мост" : `Мост · ${cost}${watched ? " · !" : ""}`;
+    if (kind === "bridge") label = blocked ? "Мост" : `Мост · ${cost}`;
     const variant = [kind, blocked && "blocked", selected && "selected", watched && "watched"].filter(Boolean).join(" ");
-    pins.push(`<span class="route-cost ${variant}" aria-hidden="true" style="left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%">${label}</span>`);
+    const position = `left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%`;
+    pins.push(`<span class="route-cost ${variant}" aria-hidden="true" style="${position}">${label}</span>`);
+    if (watched) pins.push(`<span class="route-patrol" style="${position}">Патруль</span>`);
   }
   return pins.join("");
 }
@@ -1110,7 +1142,7 @@ function renderScene() {
   } else if (map === regions.forest) {
     const bridgeStatus = state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере";
     transitionLegend = bridgePatrolWaiting()
-      ? '<span><b class="legend-cost">!</b>Патруль перехватывает ящик на пути к Опушке</span>'
+      ? '<span>Патруль перехватывает ящик на пути к Опушке</span>'
       : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
   }
   elements.legend.innerHTML = map && !battle
@@ -1146,7 +1178,8 @@ function render({ showWorldMap = false } = {}) {
   renderJournal();
   renderProgressButton();
   const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
-  const latest = intent ? `${state.journal[0]} Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : state.journal[0];
+  const currentIntent = intent ? `Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : "";
+  const latest = [state.lastResult, currentIntent].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
 }
 
@@ -1186,6 +1219,20 @@ elements["nav-hero"].addEventListener("click", () => setHeroOpen(!heroOpen));
 elements["hero-panel"].addEventListener("click", event => {
   if (event.target.closest("[data-close-hero]")) setHeroOpen(false);
 });
+
+for (const tab of ["current", "completed"]) {
+  const control = elements[`quests-${tab}-tab`];
+  const other = tab === "current" ? "completed" : "current";
+  control.addEventListener("click", () => showQuestTab(tab));
+  control.addEventListener("keydown", event => {
+    const tabs = { ArrowLeft: other, ArrowRight: other, Home: "current", End: "completed" };
+    if (!Object.hasOwn(tabs, event.key)) return;
+    event.preventDefault();
+    const next = tabs[event.key];
+    showQuestTab(next);
+    elements[`quests-${next}-tab`].focus();
+  });
+}
 
 document.addEventListener("click", event => {
   const target = event.target.closest("button[data-action]");

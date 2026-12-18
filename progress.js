@@ -27,8 +27,7 @@ function snapshotGame(source) {
     ...source,
     explored: [...source.explored],
     resolved: [...source.resolved],
-    battle: source.battle && { ...source.battle },
-    journal: [...source.journal]
+    battle: source.battle && { ...source.battle }
   };
 }
 
@@ -51,8 +50,7 @@ function restoreGame(snapshot) {
       ![BASE_LIGHT, UPGRADED_LIGHT].includes(snapshot.maxLight)) return null;
   if (Object.hasOwn(snapshot, "stamina") &&
       (!Number.isInteger(snapshot.stamina) || snapshot.stamina < 0 || snapshot.stamina > MAX_STAMINA)) return null;
-  if (!Array.isArray(snapshot.resolved) || !Array.isArray(snapshot.journal) ||
-      !snapshot.journal.every(message => typeof message === "string")) return null;
+  if (!Array.isArray(snapshot.resolved)) return null;
   if (snapshot.equipment != null && !Object.hasOwn(EQUIPMENT, snapshot.equipment)) return null;
   if (snapshot.crateLocation != null && (map !== regions.forest ||
       (snapshot.crateLocation !== "carried" && !Object.hasOwn(map.points, snapshot.crateLocation)))) return null;
@@ -68,7 +66,8 @@ function restoreGame(snapshot) {
   const explored = hasVisitedPoints ? snapshot.explored : snapshot.resolved;
   game.explored = new Set(map ? explored.filter(point => typeof point === "string" && Object.hasOwn(map.points, point)) : []);
   if (!hasVisitedPoints && map && !game.battle) game.selected = game.point;
-  game.journal = snapshot.journal.length ? snapshot.journal.slice(0, 3) : game.journal;
+  const savedResult = snapshot.lastResult ?? (Array.isArray(snapshot.journal) ? snapshot.journal[0] : "");
+  game.lastResult = typeof savedResult === "string" ? savedResult : "";
   if (game.battle == null) return game;
 
   const { health, intent, crossing, from } = game.battle;
@@ -224,7 +223,7 @@ function loadCheckpoint(event) {
     if (progressMode !== "developer" || !Object.hasOwn(DEVELOPER_CHECKPOINTS, key)) return;
     state = makeDeveloperCheckpoint(key);
     const label = DEVELOPER_CHECKPOINTS[key];
-    state.journal = ["Загружена контрольная точка — " + label + "."];
+    log("Загружена контрольная точка — " + label + ".");
     slot.checkpoint = { label, game: snapshotGame(state) };
   }
   saveProgress();
