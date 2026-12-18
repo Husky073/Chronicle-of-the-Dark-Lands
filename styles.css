@@ -71,6 +71,7 @@ button:disabled { cursor: default; }
 .stat-value { margin-top: 5px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .stat-upgraded .stat-value { color: var(--gold); }
 .stat-health .glyph { color: #bf8172; }
+.stat-stamina .glyph { color: #b6c8a9; }
 .stat-metal .glyph { color: #bcbcb0; }
 .icon-button {
   display: grid;
@@ -534,6 +535,10 @@ h1 {
 .progress-dialog :is(input, select):focus-visible { outline: 2px solid var(--gold-bright, #ffdc9d); outline-offset: 2px; }
 .progress-reset { margin-top: 15px; color: var(--danger, #eeac94); }
 
+.next-routes { display: grid; gap: 6px; margin: 3px 0 13px; }
+.next-routes h3 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
+.next-routes .action { min-height: 34px; padding-block: 5px; }
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -552,7 +557,10 @@ h1 {
   .topbar-inner { width: calc(100% - 24px); gap: 12px; }
   .brand { font-size: 17px; gap: 5px; }
   .brand-mark { display: none; }
-  .hud { gap: 10px; }
+  body { min-width: 0; }
+  .topbar-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
+  .progress-button { grid-area: 1 / 2; }
+  .hud { display: grid; grid-area: 2 / 1 / auto / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .stat { grid-template-columns: auto; }
   .stat .glyph { display: none; }
   .layout { width: calc(100% - 24px); padding-top: 20px; }

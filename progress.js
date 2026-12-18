@@ -2,6 +2,7 @@
 
 const PROGRESS_KEY = "chronicle-of-the-dark-lands.v1";
 const PLAY_MODES = ["player", "developer"];
+const EDITABLE_RESOURCES = ["metal", "cargo", "health", "light", "stamina"];
 const DEVELOPER_CHECKPOINTS = {
   camp: "Лагерь после пролога",
   lens: "Линза установлена",
@@ -24,6 +25,7 @@ let storageWarning = "";
 function snapshotGame(source) {
   return {
     ...source,
+    explored: [...source.explored],
     resolved: [...source.resolved],
     battle: source.battle && { ...source.battle },
     journal: [...source.journal]
@@ -45,8 +47,10 @@ function restoreGame(snapshot) {
 
   if (![snapshot.metal, snapshot.cargo, snapshot.light, snapshot.health, snapshot.maxLight]
     .every(value => Number.isSafeInteger(value) && value >= 0)) return null;
-  if (snapshot.health < 1 || snapshot.health > MAX_HEALTH || snapshot.light > snapshot.maxLight ||
+  if ((map && snapshot.health < 1) || snapshot.health > MAX_HEALTH || snapshot.light > snapshot.maxLight ||
       ![BASE_LIGHT, UPGRADED_LIGHT].includes(snapshot.maxLight)) return null;
+  if (Object.hasOwn(snapshot, "stamina") &&
+      (!Number.isInteger(snapshot.stamina) || snapshot.stamina < 0 || snapshot.stamina > MAX_STAMINA)) return null;
   if (!Array.isArray(snapshot.resolved) || !Array.isArray(snapshot.journal) ||
       !snapshot.journal.every(message => typeof message === "string")) return null;
   if (snapshot.equipment != null && !Object.hasOwn(EQUIPMENT, snapshot.equipment)) return null;
@@ -58,6 +62,10 @@ function restoreGame(snapshot) {
     if (Object.hasOwn(snapshot, key)) game[key] = snapshot[key];
   }
   game.resolved = new Set(snapshot.resolved.filter(point => typeof point === "string"));
+  const hasVisitedPoints = Array.isArray(snapshot.explored);
+  const explored = hasVisitedPoints ? snapshot.explored : snapshot.resolved;
+  game.explored = new Set(map ? explored.filter(point => typeof point === "string" && Object.hasOwn(map.points, point)) : []);
+  if (!hasVisitedPoints && map && !game.battle) game.selected = game.point;
   game.journal = snapshot.journal.length ? snapshot.journal.slice(0, 3) : game.journal;
   if (game.battle == null) return game;
 
@@ -136,7 +144,7 @@ function makeDeveloperCheckpoint(key) {
     previousPoint: "resource", crateLocation: "warehouse", light: UPGRADED_LIGHT - 2
   };
   const patrol = {
-    ...equipped, view: "region", point: "resource", selected: "entry",
+    ...equipped, view: "region", point: "resource", selected: "resource",
     previousPoint: "warehouse", crateLocation: "carried", crateDelivered: true, light: 2
   };
 
@@ -177,8 +185,10 @@ function renderProgressMenu(message) {
   const resources = progressUI["developer-form"];
   resources.hidden = !developer;
   if (developer) {
-    for (const field of ["metal", "cargo", "health", "light"]) resources.elements.namedItem(field).value = state[field];
+    for (const field of EDITABLE_RESOURCES) resources.elements.namedItem(field).value = state[field];
     resources.elements.namedItem("light").max = state.maxLight;
+    resources.elements.namedItem("health").min = currentMap() ? 1 : 0;
+    resources.elements.namedItem("stamina").max = MAX_STAMINA;
     resources.elements.namedItem("metal").max = Math.max(9999, state.metal);
     resources.elements.namedItem("cargo").max = Math.max(9999, state.cargo);
   }
@@ -224,7 +234,7 @@ function applyDeveloperValues(event) {
   event.preventDefault();
   if (progressMode !== "developer" || !event.currentTarget.checkValidity()) return;
   const fields = event.currentTarget.elements;
-  for (const key of ["metal", "cargo", "health", "light"]) state[key] = fields.namedItem(key).valueAsNumber;
+  for (const key of EDITABLE_RESOURCES) state[key] = fields.namedItem(key).valueAsNumber;
   log("Ресурсы обновлены в режиме разработчика.");
   saveProgress();
   render();
