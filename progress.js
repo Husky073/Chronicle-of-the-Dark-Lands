@@ -35,13 +35,13 @@ function snapshotGame(source) {
 function restoreGame(snapshot) {
   if (!snapshot || !Object.hasOwn(regions, snapshot.region)) return null;
 
-  const map = snapshot.view === "region" ? regions[snapshot.region]
-    : snapshot.view === "prologue" ? prologue : null;
+  const view = snapshot.view === "world" ? "location-map" : snapshot.view;
+  const map = view === "region" ? regions[snapshot.region] : view === "prologue" ? prologue : null;
   if (map) {
     if (!Object.hasOwn(map.points, snapshot.point) || !Object.hasOwn(map.points, snapshot.selected)) return null;
-  } else if (snapshot.view === "world") {
+  } else if (view === "location-map") {
     if (!Object.hasOwn(regions, snapshot.selected)) return null;
-  } else if (snapshot.view !== "camp") {
+  } else if (view !== "camp") {
     return null;
   }
 
@@ -61,6 +61,8 @@ function restoreGame(snapshot) {
   for (const key of Object.keys(game)) {
     if (Object.hasOwn(snapshot, key)) game[key] = snapshot[key];
   }
+  game.view = view;
+  game.campSection = null;
   game.resolved = new Set(snapshot.resolved.filter(point => typeof point === "string"));
   const hasVisitedPoints = Array.isArray(snapshot.explored);
   const explored = hasVisitedPoints ? snapshot.explored : snapshot.resolved;
