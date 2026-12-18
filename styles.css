@@ -473,6 +473,12 @@ html { scrollbar-gutter: stable; }
   box-shadow: 0 3px 12px #090b07ba;
 }
 
+.camp-light-hint.low {
+  --plate-edge: linear-gradient(var(--danger), #8c4134);
+  --plate-surface: linear-gradient(#492a24, #211614);
+}
+.camp-light-hint.low img { filter: hue-rotate(-38deg) saturate(1.4); }
+
 /* The areas and image crops use percentages of the same 4:3 camp art. */
 .camp-hotspot-fire {
   --spot-x: 23%;
@@ -1224,6 +1230,10 @@ html { scrollbar-gutter: stable; }
 .game-dialog::backdrop { background: #070a08bf; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .dialog-heading h2 { font: 400 32px/1.05 var(--display); }
+.departure-warning { margin-top: 12px; color: var(--soft); }
+.departure-warning strong { color: var(--gold-bright); }
+.departure-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.departure-actions .action { justify-content: center; text-align: center; }
 .progress-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
 .progress-modes .action { justify-content: center; text-align: center; }
 .progress-modes .action[aria-pressed="true"] { border-color: #c6aa70; background: #393224; color: var(--gold-bright); }
