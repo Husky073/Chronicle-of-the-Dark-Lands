@@ -62,9 +62,18 @@
         <aside class="journal" id="journal-panel" aria-labelledby="journal-title" tabindex="0">
           <h2 class="panel-title" id="journal-title">Журнал</h2>
           <div class="objective" id="objective"></div>
-          <ol class="quest-list" id="quest-list" aria-label="Задания"></ol>
-          <h3 class="journal-events-title">События</h3>
-          <ol class="journal-events" id="journal"></ol>
+          <div class="quest-tabs" role="tablist" aria-label="Разделы заданий">
+            <button id="quests-current-tab" type="button" role="tab" aria-selected="true" aria-controls="quests-current-panel">Текущие задания</button>
+            <button id="quests-completed-tab" type="button" role="tab" aria-selected="false" aria-controls="quests-completed-panel" tabindex="-1">Пройденные</button>
+          </div>
+          <section id="quests-current-panel" role="tabpanel" aria-labelledby="quests-current-tab" tabindex="0">
+            <ol class="quest-list" id="quest-list"></ol>
+            <p class="quest-empty" id="quests-current-empty" hidden>Текущих заданий нет.</p>
+          </section>
+          <section id="quests-completed-panel" role="tabpanel" aria-labelledby="quests-completed-tab" tabindex="0" hidden>
+            <ol class="quest-list" id="completed-quest-list"></ol>
+            <p class="quest-empty" id="quests-completed-empty" hidden>Пройденных заданий пока нет.</p>
+          </section>
         </aside>
       </div>
 

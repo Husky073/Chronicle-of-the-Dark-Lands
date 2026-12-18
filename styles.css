@@ -637,11 +637,25 @@ html { scrollbar-gutter: stable; }
   pointer-events: none;
 }
 
-.route-cost:is(.descent, .bridge) { border-color: #819575; color: #d1e4c5; }
+.route-cost:is(.descent, .bridge, .rubble) { border-color: #819575; color: #d1e4c5; }
 .route-cost.blocked { border-color: #9e9b83; border-style: dashed; color: #d1ccc0; }
 .route-cost.watched { border-color: #c18572; color: var(--danger); }
 .route-cost.selected { border-color: #fff0bf; background: var(--gold); color: #251d10; }
 .route-cost.watched.selected { border-color: #f1beaa; background: #e1a691; color: #2e1c15; }
+
+.route-patrol {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, calc(-100% - 14px));
+  padding: 4px 7px;
+  border: 1px solid #c18572;
+  border-radius: 4px;
+  background: #281e19;
+  color: var(--danger);
+  font: 650 11px/1 var(--body);
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 .legend {
   display: flex;
@@ -682,6 +696,17 @@ html { scrollbar-gutter: stable; }
 .kicker { margin-bottom: 8px; }
 .details-title h3 { margin: 0; font: 400 clamp(23px, 2.1vw, 31px)/1.06 var(--display); }
 .description { margin-top: 12px; color: var(--soft); line-height: 1.5; }
+
+.action-result {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--gold);
+  border-radius: 3px;
+  background: #30271b;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
 
 .region-preview {
   height: clamp(95px, 13vw, 162px);
@@ -962,17 +987,35 @@ html { scrollbar-gutter: stable; }
 
 .journal { grid-area: journal; }
 .journal:focus-visible, .details:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
-.journal-events-title {
-  margin: 17px 0 5px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  color: var(--gold);
-  font: 400 18px/1.15 var(--display);
+.quest-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 12px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #1b1814;
 }
-.journal-events { display: grid; gap: 5px; margin: 0; padding-left: 14px; }
-.journal-events li { color: var(--muted); font-size: 12px; }
-.journal-events li:first-child { color: var(--text); }
-.journal-events li::marker { color: var(--gold); }
+.quest-tabs button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.quest-tabs button:hover { color: var(--text); }
+.quest-tabs button[aria-selected="true"] {
+  border-color: #9d7b4b;
+  background: #372d1e;
+  color: var(--gold-bright);
+}
+.quest-tabs button:focus-visible { outline-offset: -2px; }
+.quest-empty { margin-top: 11px; color: var(--muted); font-size: 12px; }
 
 .game-dialog {
   width: min(100% - 28px, 460px);
