@@ -96,13 +96,15 @@ const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
   "camp-spots", "camp-light-hint", "nav-camp", "nav-hero", "map-world", "map-location",
-  "quest-list", "completed-quest-list", "quests-current-tab", "quests-completed-tab",
-  "quests-current-panel", "quests-completed-panel", "quests-current-empty", "quests-completed-empty"
+  "journal-panel", "quest-list", "completed-quest-list",
+  "quests-current-tab", "quests-current-panel", "quests-current-empty",
+  "quests-completed-tab", "quests-completed-panel", "quests-completed-empty"
 ].map(id => [id, document.getElementById(id)]));
 
 let state;
 let heroOpen = false;
 let worldMapOpen = false;
+let questJournal;
 
 function freshRun(message = "") {
   return {
@@ -199,18 +201,22 @@ function routeBlocked(kind) {
   return kind === "rubble" && !state.resolved.has("rubble");
 }
 
-function routeToExit(map = currentMap(), { from = state.point, loaded = carryingCrate() } = {}) {
-  const queue = [{ point: from, light: 0 }];
+function routeToExit(map = currentMap(), options) {
+  return routeToPoints(map, [map.exit], options);
+}
+
+function routeToPoints(map, goals, { from = state.point, loaded = carryingCrate() } = {}) {
+  const queue = [{ point: from, light: 0, next: null }];
   const visited = new Set();
   while (queue.length) {
     queue.sort((a, b) => a.light - b.light);
     const step = queue.shift();
-    if (step.point === map.exit) return step;
+    if (goals.includes(step.point)) return step;
     if (visited.has(step.point)) continue;
     visited.add(step.point);
     for (const edge of links(step.point, map, loaded)) {
       if (routeBlocked(edge.kind)) continue;
-      queue.push({ point: edge.to, light: step.light + edge.light });
+      queue.push({ point: edge.to, light: step.light + edge.light, next: step.next ?? edge.to });
     }
   }
   return null;
@@ -724,34 +730,63 @@ function describeCamp() {
 }
 
 function describeQuests() {
-  if (state.view === "prologue") return [{
-    title: "Северный тракт", status: "В пути", text: "Доберитесь до лагеря по северному тракту."
-  }];
+  const onTrail = state.view === "prologue";
+  const trail = {
+    id: "trail",
+    title: "Северный тракт",
+    done: !onTrail,
+    status: onTrail ? "В пути" : "Выполнено",
+    text: onTrail ? "Доберитесь до лагеря по северному тракту." : "Вы добрались до лагеря.",
+    target: { sites: { prologue: [prologue.exit] } }
+  };
+  if (!trail.done) return [trail];
+
+  const metalSites = Object.fromEntries(Object.keys(regions).map(id => [id, ["resource", "fight"].filter(point =>
+    state.view !== "region" || state.region !== id || !state.resolved.has(point)
+  )]));
+  const metal = carriedMetal();
+  const lensReady = state.recovered && state.metal >= UPGRADE_COST;
+  const lensDelivery = metal > 0 && state.metal + metal >= UPGRADE_COST;
+  const lensTarget = lensReady || lensDelivery ? { campSection: "workshop", action: "upgrade" } : { sites: metalSites };
+  const bridgeReady = state.metal >= BRIDGE_COST;
+  const bridgeDelivery = metal > 0 && state.metal + metal >= BRIDGE_COST;
+  const bridgeTarget = bridgeReady || bridgeDelivery ? { campSection: "workshop", action: "bridge" } : { sites: metalSites };
+  const crateTarget = { sites: { forest: [state.crateLocation ?? "warehouse"] } };
+  const droppedCrate = state.crateLocation !== "warehouse" && regions.forest.points[state.crateLocation];
 
   return [
+    trail,
     {
-      title: "Северный тракт", done: true, status: "Выполнено", text: "Вы добрались до лагеря."
-    },
-    {
-      title: "Линза фонаря", done: hasLens(), status: hasLens() ? "Выполнено" : "В работе",
+      id: "lens", title: "Линза фонаря", done: hasLens(),
+      status: hasLens() ? "Выполнено" : lensReady ? "К установке" : lensDelivery ? "Доставка металла" : "Сбор металла",
       text: hasLens() ? `Ёмкость фонаря выросла до ${UPGRADED_LIGHT} единиц света.`
-        : state.recovered && state.metal >= UPGRADE_COST ? "Установите линзу в мастерской."
-          : `Принесите в лагерь ${UPGRADE_COST} металла для линзы.`
+        : lensReady ? "Установите линзу в мастерской."
+          : lensDelivery ? "Донесите собранный металл до лагеря."
+            : `Принесите в лагерь ${UPGRADE_COST} металла для линзы.`,
+      target: lensTarget
     },
     {
-      title: "Трос из штольни", done: state.hookCrafted,
-      status: state.hookCrafted ? "Выполнено" : hasLens() ? "В работе" : "После линзы",
+      id: "rope", title: "Трос из штольни", done: state.hookCrafted,
+      status: state.hookCrafted ? "Выполнено" : state.storedRope ? "К сборке"
+        : state.carriedRope ? "Доставка троса" : hasLens() ? "В работе" : "После линзы",
       text: state.hookCrafted ? "Крюк собран. Возьмите его в вылазку для короткого спуска из штольни."
         : state.storedRope ? "Трос в кладовой. Соберите крюк в мастерской."
           : state.carriedRope ? "Донесите трос до лагеря."
-            : "Возьмите трос в нижней штольне Седого карьера и вернитесь в лагерь."
+            : hasLens() ? "Возьмите трос в нижней штольне Седого карьера и вернитесь в лагерь."
+              : "Сначала установите линзу для вылазки в нижнюю штольню.",
+      target: state.storedRope || state.carriedRope ? { campSection: "workshop", action: "craft" }
+        : hasLens() ? { sites: { quarry: ["shaft"] } } : lensTarget
     },
     {
-      title: "Дорога снабжения", done: state.crateDelivered,
-      status: state.crateDelivered ? "Выполнено" : state.bridgeRestored ? "В работе" : "Подготовка",
+      id: "supplies", title: "Дорога снабжения", done: state.crateDelivered,
+      status: state.crateDelivered ? "Выполнено" : carryingCrate() ? "Доставка ящика"
+        : droppedCrate || state.bridgeRestored ? "Поиск ящика" : "Подготовка",
       text: state.crateDelivered ? "Первый ящик доставлен в лагерь. Теперь мост охраняет патруль."
-        : state.bridgeRestored ? "Доставьте ящик с Дальнего склада в лагерь."
-          : "Восстановите мост к Просеке в мастерской, затем доставьте ящик с Дальнего склада."
+        : carryingCrate() ? "Донесите ящик до выхода и вернитесь в лагерь."
+          : droppedCrate ? `Заберите оставленный ящик в точке «${droppedCrate.name}».`
+            : state.bridgeRestored ? "Доставьте ящик с Дальнего склада в лагерь."
+              : `Восстановите мост к Просеке за ${BRIDGE_COST} металла, затем доставьте ящик с Дальнего склада.`,
+      target: carryingCrate() ? { campSection: "storage" } : droppedCrate || state.bridgeRestored ? crateTarget : bridgeTarget
     }
   ];
 }
@@ -993,20 +1028,11 @@ function renderJournal() {
     region: regionObjective
   };
   elements.objective.innerHTML = `<small>Цель</small>${state.battle ? "Победите или отступите" : objectives[state.view]}`;
-  const quests = describeQuests();
-  for (const [list, empty, done] of [
-    ["quest-list", "quests-current-empty", false],
-    ["completed-quest-list", "quests-completed-empty", true]
-  ]) {
-    const entries = quests.filter(quest => Boolean(quest.done) === done);
-    elements[list].innerHTML = entries.map(quest => `<li${done ? ' class="done"' : ""}>
-      <h3>${quest.title}</h3><span>${quest.status}</span><p>${quest.text}</p>
-    </li>`).join("");
-    elements[empty].hidden = entries.length > 0;
-  }
+  renderQuestJournal();
 }
 
 function showQuestTab(tab) {
+  questJournal.tab = tab;
   for (const name of ["current", "completed"]) {
     const selected = name === tab;
     const control = elements[`quests-${name}-tab`];
@@ -1014,6 +1040,129 @@ function showQuestTab(tab) {
     control.tabIndex = selected ? 0 : -1;
     elements[`quests-${name}-panel`].hidden = !selected;
   }
+}
+
+function trackedQuest(quests = describeQuests()) {
+  return quests.find(quest => !quest.done && quest.id === questJournal.tracked);
+}
+
+function renderQuestJournal() {
+  const quests = describeQuests();
+  const tracked = trackedQuest(quests);
+  if (!tracked) questJournal.tracked = null;
+
+  const current = quests.filter(quest => !quest.done);
+  const completed = quests.filter(quest => quest.done);
+  elements["quest-list"].innerHTML = current.map(quest => {
+    const selected = quest.id === questJournal.tracked;
+    return `<li>
+      <button class="quest-select" type="button" data-track-quest="${quest.id}" aria-pressed="${selected}"
+        title="${selected ? "Снять подсказку" : "Отметить на карте"}">
+        <span class="quest-title">${quest.title}</span><span class="quest-pin-icon" aria-hidden="true"></span>
+        <span class="quest-status">${quest.status}</span>
+        <span class="quest-text">${quest.text}</span>
+      </button>
+    </li>`;
+  }).join("");
+  elements["completed-quest-list"].innerHTML = completed.map(quest => `<li class="done">
+    <h3 class="quest-title">${quest.title}</h3><span class="quest-status">${quest.status}</span><p class="quest-text">${quest.text}</p>
+  </li>`).join("");
+  elements["quests-current-empty"].hidden = current.length > 0;
+  elements["quests-completed-empty"].hidden = completed.length > 0;
+  showQuestTab(questJournal.tab);
+  renderQuestHints(tracked?.target ?? null);
+}
+
+function questHintPoints(target) {
+  if (!target) return [];
+  const scene = elements.scene.dataset.scene;
+  if (scene === "world-map") return ["locationMap"];
+  if (scene === "camp") {
+    if (target.campSection) return [target.campSection];
+    return canDepart() ? ["worldMap"] : ["fire"];
+  }
+  if (scene === "location-map") {
+    if (target.campSection) return ["camp"];
+    return Object.entries(target.sites).filter(([, points]) => points.length).map(([region]) => region);
+  }
+  if (scene === "prologue") return target.sites?.prologue ?? [];
+  if (scene === "region") {
+    const points = target.sites?.[state.region];
+    if (points?.length) return points;
+    const exit = currentMap().exit;
+    return state.point === exit ? [exit, "return"] : [exit];
+  }
+  return [];
+}
+
+function renderQuestHints(target = trackedQuest()?.target) {
+  const points = questHintPoints(target);
+  const pins = [...elements.pins.querySelectorAll("button")];
+  const spots = [...elements["camp-spots"].querySelectorAll("button")];
+  const actions = [...elements["details-body"].querySelectorAll("button[data-action]")].filter(control => !control.disabled);
+  const workshopAction = elements.scene.dataset.scene === "camp" && target?.action && target.campSection === state.campSection
+    ? actions.find(control => control.dataset.action === target.action) : null;
+  const next = nextStepControl(points, actions, pins, spots, workshopAction);
+  const buttons = [...pins, ...spots, ...actions];
+  for (const control of buttons) {
+    const { action, value, campSection } = control.dataset;
+    const point = campSection ?? (action === "select" && pins.includes(control) ? value : action);
+    const marked = !control.disabled && (control === workshopAction || points.includes(point));
+    control.toggleAttribute("data-quest-target", marked);
+    control.toggleAttribute("data-next-step", control === next);
+    if (marked) control.setAttribute("aria-describedby", "quest-marker-label");
+    else control.removeAttribute("aria-describedby");
+  }
+}
+
+function nextStepControl(points, actions, pins, spots, workshopAction) {
+  if (workshopAction) return workshopAction;
+  const scene = elements.scene.dataset.scene;
+  const findAction = (action, value) => actions.find(control =>
+    control.dataset.action === action && (value === undefined || control.dataset.value === value)
+  );
+  const primary = actions.find(control => control.classList.contains("primary"));
+
+  if (scene === "camp") {
+    const spot = spots.find(control => points.includes(control.dataset.campSection))
+      ?? (!canDepart() ? spots.find(control => control.dataset.campSection === "fire") : null);
+    if (spot && spot.dataset.campSection !== state.campSection) return spot;
+    return primary ?? findAction("worldMap");
+  }
+  if (scene === "location-map" && points.length && !points.includes(state.selected)) {
+    if (points.includes("camp")) return findAction("camp");
+    const pin = pins.find(control => points.includes(control.dataset.value));
+    if (pin) return pin;
+  }
+  if (scene !== "prologue" && scene !== "region") return primary ?? actions[0];
+
+  const map = currentMap();
+  const goals = points.filter(point => Object.hasOwn(map.points, point));
+  const canTravel = edge => !routeBlocked(edge.kind)
+    && (edge.light < state.light || (edge.light === state.light && edge.to === map.exit));
+  const linksFromHere = links(state.point, map).filter(canTravel);
+  const selectPoint = point => findAction("select", point) ?? pins.find(control => control.dataset.value === point);
+
+  if (points.includes("return")) return findAction("return");
+  const clear = findAction("clear");
+  if (clear) return clear;
+  if (goals.includes(state.point) && state.selected !== state.point) {
+    return selectPoint(state.point);
+  }
+  if (goals.length && !goals.includes(state.point)) {
+    const route = routeToPoints(map, goals);
+    const edge = linksFromHere.find(link => link.to === route?.next);
+    const canReachGoal = route && (route.light < state.light || (route.light === state.light && route.point === map.exit));
+    if (edge && canReachGoal) return findAction("move", edge.to) ?? selectPoint(edge.to);
+    const oil = findAction("oil");
+    if (!canReachGoal && oil) return oil;
+  }
+  if (primary && (primary.dataset.action !== "move" || linksFromHere.some(edge => edge.to === primary.dataset.value))) {
+    return primary;
+  }
+  if (linksFromHere.length === 1) return selectPoint(linksFromHere[0].to);
+  if (linksFromHere.length > 1) return;
+  return findAction("oil") ?? findAction("return") ?? findAction("leaveCrate");
 }
 
 function describeRoute(from, to, light, kind) {
@@ -1178,10 +1327,12 @@ function closeCampSection() {
   saveProgress();
   renderCampSpots();
   renderDetails();
+  renderQuestHints();
   elements["details-body"].scrollTop = 0;
 }
 
 function render({ showWorldMap = false } = {}) {
+  if (questJournal?.run !== state) questJournal = { run: state, tab: "current", tracked: null };
   heroOpen = false;
   worldMapOpen = showWorldMap;
   renderNavigation();
@@ -1223,6 +1374,7 @@ function setHeroOpen(open) {
   heroOpen = open;
   renderNavigation();
   renderScene();
+  renderQuestHints();
   const target = open ? elements["hero-panel"] : elements["nav-hero"];
   target.focus({ preventScroll: true });
 }
@@ -1246,6 +1398,17 @@ for (const tab of ["current", "completed"]) {
     elements[`quests-${next}-tab`].focus();
   });
 }
+
+elements["journal-panel"].addEventListener("click", event => {
+  const control = event.target.closest("button[data-track-quest]");
+  if (!control) return;
+  const id = control.dataset.trackQuest;
+  if (!describeQuests().some(quest => quest.id === id && !quest.done)) return;
+  const wasFocused = document.activeElement === control;
+  questJournal.tracked = questJournal.tracked === id ? null : id;
+  renderQuestJournal();
+  if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
+});
 
 document.addEventListener("click", event => {
   const target = event.target.closest("button[data-action]");

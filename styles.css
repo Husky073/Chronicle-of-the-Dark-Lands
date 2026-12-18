@@ -1145,8 +1145,69 @@ html { scrollbar-gutter: stable; }
   background: #372d1e;
   color: var(--gold-bright);
 }
-.quest-tabs button:focus-visible { outline-offset: -2px; }
+.quest-tabs button:focus-visible, .quest-select:focus-visible { outline-offset: -2px; }
 .quest-empty { margin-top: 11px; color: var(--muted); font-size: 12px; }
+.quest-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.quest-list li { min-width: 0; }
+.quest-list .done, .quest-select {
+  display: grid;
+  gap: 4px 5px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #211d18;
+}
+.quest-select {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: var(--text);
+  text-align: left;
+}
+.quest-select:hover { border-color: #806b4d; }
+.quest-select[aria-pressed="true"] { border-color: #c69a54; background: #352a1a; }
+.quest-title { margin: 0; font: 400 16px/1.15 var(--display); }
+.quest-status { color: var(--gold); font-size: 11px; font-weight: 650; }
+.quest-list .done .quest-status { color: var(--green); }
+.quest-text { grid-column: 1 / -1; color: var(--soft); font-size: 12px; line-height: 1.4; }
+.quest-pin-icon {
+  align-self: center;
+  width: 14px;
+  color: var(--muted);
+  line-height: 1;
+}
+.quest-pin-icon::before { content: "⚑" / ""; }
+.quest-select[aria-pressed="true"] .quest-pin-icon { color: var(--gold-bright); }
+
+.action[data-quest-target] { position: relative; }
+[data-quest-target]::after {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: -6px;
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border: 1px solid #b48946;
+  border-radius: 4px;
+  background: #251a0e;
+  color: var(--gold-bright);
+  font: 17px/1 Calibri, "Segoe UI Symbol", sans-serif;
+  text-shadow: 0 0 5px #ffb34783;
+  box-shadow: 0 2px 6px #000a;
+  pointer-events: none;
+  content: "⚑" / "";
+}
+.action[data-quest-target]::after { right: 8px; left: auto; }
+.action[data-next-step]:enabled {
+  border-color: #c79755;
+  background: linear-gradient(95deg, #4b3721, #33291d);
+  color: #fff0d5;
+}
+:is(.pin, .camp-spot, .world-pin)[data-next-step] {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px #aa7a3f66, 0 0 14px #b4864d70;
+}
 
 .game-dialog {
   width: min(100% - 28px, 460px);
@@ -1163,19 +1224,6 @@ html { scrollbar-gutter: stable; }
 .game-dialog::backdrop { background: #070a08bf; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .dialog-heading h2 { font: 400 32px/1.05 var(--display); }
-.quest-list { display: grid; gap: 10px; margin: 15px 0 0; padding: 0; list-style: none; }
-.quest-list li {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 3px;
-  padding: 0 0 9px;
-  border-bottom: 1px solid var(--line);
-}
-.quest-list li:last-child { padding-bottom: 0; border-bottom: 0; }
-.quest-list h3 { margin: 0; font: 400 17px/1.15 var(--display); }
-.quest-list span { color: var(--gold); font-size: 11px; font-weight: 650; }
-.quest-list .done span { color: var(--green); }
-.quest-list p { color: var(--soft); font-size: 12px; line-height: 1.4; }
 .progress-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
 .progress-modes .action { justify-content: center; text-align: center; }
 .progress-modes .action[aria-pressed="true"] { border-color: #c6aa70; background: #393224; color: var(--gold-bright); }
@@ -1221,7 +1269,6 @@ html { scrollbar-gutter: stable; }
     grid-template-columns: minmax(0, 1fr) minmax(244px, 285px);
   }
   .journal .quest-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr)); }
-  .journal .quest-list li { border-bottom: 0; }
   .status-list strong { max-width: 116px; }
 }
 
