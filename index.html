@@ -28,7 +28,7 @@
             <span class="nav-icon nav-icon-hero" aria-hidden="true"></span><span>Герой</span>
           </button>
         </nav>
-        <div class="hud" id="hud" aria-label="Ресурсы игрока"></div>
+        <div class="hud" id="hud" role="group" aria-label="Ресурсы игрока"></div>
         <button class="progress-button icon-button" id="progress-button" type="button" title="Прогресс и контрольные точки" aria-label="Прогресс и контрольные точки" aria-haspopup="dialog">↺</button>
       </div>
     </header>
@@ -39,9 +39,23 @@
           <div class="scene-content" id="scene-content">
             <div class="map-art" aria-hidden="true"></div>
             <div class="camp-spots" id="camp-spots" role="group" aria-label="Места в лагере" hidden>
-              <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">Костёр</button>
-              <button class="camp-spot" type="button" data-camp-section="storage" aria-controls="details" aria-pressed="false">Кладовая</button>
-              <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Мастерская</button>
+              <div class="camp-hotspot camp-hotspot-fire">
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">
+                  Костёр
+                  <span class="stat-icon camp-light-hint" id="camp-light-hint" hidden>
+                    <img src="assets/resources/light.png" alt="Фонарь пуст. Пополните свет у костра." width="96" height="96">
+                  </span>
+                </button>
+              </div>
+              <div class="camp-hotspot camp-hotspot-storage">
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="storage" aria-controls="details" aria-pressed="false">Кладовая</button>
+              </div>
+              <div class="camp-hotspot camp-hotspot-workshop">
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Мастерская</button>
+              </div>
             </div>
             <div class="map-plot" id="map-plot">
               <canvas class="routes" id="routes" aria-hidden="true"></canvas>

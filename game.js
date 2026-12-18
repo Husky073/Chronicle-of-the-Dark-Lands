@@ -95,7 +95,7 @@ const worldRegions = [
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
-  "camp-spots", "nav-camp", "nav-hero", "map-world", "map-location",
+  "camp-spots", "camp-light-hint", "nav-camp", "nav-hero", "map-world", "map-location",
   "quest-list", "completed-quest-list", "quests-current-tab", "quests-completed-tab",
   "quests-current-panel", "quests-completed-panel", "quests-current-empty", "quests-completed-empty"
 ].map(id => [id, document.getElementById(id)]));
@@ -954,19 +954,22 @@ function renderNavigation() {
 }
 
 function renderHud() {
-  const metalOnHand = carriedMetal();
-  const carried = metalOnHand ? ` <span aria-label="${metalOnHand} на руках">(+${metalOnHand})</span>` : "";
-  elements.hud.innerHTML = `<div class="stat stat-meter${state.light <= 2 ? " low" : ""}" style="--fill:${state.light / state.maxLight * 100}%">
-      <span class="stat-icon" aria-hidden="true"><span class="lantern"></span></span>
-      <span class="stat-label">Свет</span><span class="stat-value">${state.light} <small>/ ${state.maxLight}</small></span>
-    </div><div class="stat stat-meter stat-health" style="--fill:${state.health / MAX_HEALTH * 100}%">
-      <span class="stat-icon" aria-hidden="true">♥</span><span class="stat-label">Здоровье</span><span class="stat-value">${state.health} <small>/ ${MAX_HEALTH}</small></span>
-    </div><div class="stat stat-meter stat-stamina" style="--fill:${state.stamina / MAX_STAMINA * 100}%">
-      <span class="stat-icon" aria-hidden="true"><span class="sword-icon"></span></span>
-      <span class="stat-label">Запас сил</span><span class="stat-value">${state.stamina} <small>/ ${MAX_STAMINA}</small></span>
-    </div><div class="stat stat-metal">
-      <span class="stat-icon" aria-hidden="true"><span class="ingot-icon"></span></span><span class="stat-label">Металл</span><span class="stat-value">${state.metal}${carried}</span>
-    </div>`;
+  const resources = [
+    { id: "light", label: "Свет", value: state.light, max: state.maxLight, low: state.light <= 2 },
+    { id: "health", label: "Здоровье", value: state.health, max: MAX_HEALTH },
+    { id: "stamina", label: "Запас сил", value: state.stamina, max: MAX_STAMINA },
+    { id: "metal", label: "Металл", value: state.metal, carried: carriedMetal() }
+  ];
+  elements.hud.innerHTML = resources.map(({ id, label, value, max, low, carried }) => `
+    <div class="stat${low ? " low" : ""}" data-resource="${id}">
+      <span class="stat-icon"><img src="assets/resources/${id}.png" alt="" width="96" height="96"></span>
+      <div class="stat-reading">
+        <span class="stat-label">${label}</span>
+        <span class="stat-value"><strong>${value}</strong>${max !== undefined ? ` <small>/ ${max}</small>` : ""}</span>
+        ${max !== undefined ? `<span class="stat-meter" style="--fill:${value / max * 100}%" aria-hidden="true"></span>`
+          : carried ? `<small class="stat-carried"><span aria-hidden="true">(+${carried})</span><span class="sr-only">На руках: ${carried}</span></small>` : ""}
+      </div>
+    </div>`).join("");
 }
 
 function renderJournal() {
@@ -1163,9 +1166,19 @@ function renderScene() {
 }
 
 function renderCampSpots() {
+  elements["camp-light-hint"].hidden = state.light !== 0;
   for (const hotspot of elements["camp-spots"].querySelectorAll("button")) {
     hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === state.campSection);
   }
+}
+
+function closeCampSection() {
+  if (state.campSection === null) return;
+  state.campSection = null;
+  saveProgress();
+  renderCampSpots();
+  renderDetails();
+  elements["details-body"].scrollTop = 0;
 }
 
 function render({ showWorldMap = false } = {}) {
@@ -1184,10 +1197,13 @@ function render({ showWorldMap = false } = {}) {
 }
 
 elements["camp-spots"].addEventListener("click", event => {
-  const target = event.target.closest("button[data-camp-section]");
-  if (!target || state.view !== "camp") return;
-  const section = target.dataset.campSection;
-  state.campSection = state.campSection === section ? null : section;
+  if (state.view !== "camp") return;
+  const target = event.target.closest(".camp-hotspot")?.querySelector(".camp-spot");
+  if (!target || state.campSection === target.dataset.campSection) {
+    closeCampSection();
+    return;
+  }
+  state.campSection = target.dataset.campSection;
   const atFire = state.campSection === "fire";
   if (atFire) restAtCampfire();
   saveProgress(atFire);
@@ -1198,10 +1214,7 @@ elements["camp-spots"].addEventListener("click", event => {
 elements.details.addEventListener("click", event => {
   if (!event.target.closest("[data-close-camp]") || state.view !== "camp") return;
   const currentSpot = elements["camp-spots"].querySelector('[aria-pressed="true"]');
-  state.campSection = null;
-  saveProgress();
-  renderCampSpots();
-  renderDetails();
+  closeCampSection();
   const target = heroOpen ? elements["hero-panel"] : currentSpot;
   target?.focus({ preventScroll: true });
 });
