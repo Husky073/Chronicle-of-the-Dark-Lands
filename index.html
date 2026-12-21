@@ -21,7 +21,7 @@
             <span class="nav-icon nav-icon-location" aria-hidden="true"></span><span>Локация</span>
           </button>
           <button class="nav-tab" id="nav-camp" type="button" data-action="camp" data-value="" aria-pressed="false" aria-controls="scene" disabled>
-            <span class="nav-icon nav-icon-camp" aria-hidden="true"></span><span>Лагерь</span>
+            <span class="nav-icon nav-icon-village" aria-hidden="true"></span><span>Деревня</span>
           </button>
           <button class="nav-tab" id="nav-hero" type="button" aria-pressed="false" aria-controls="hero-panel">
             <span class="nav-icon nav-icon-hero" aria-hidden="true"></span><span>Герой</span>
@@ -49,10 +49,10 @@
                 <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">
                   Костёр
                   <span class="camp-rest-hints">
-                    <span class="stat-icon camp-rest-hint" id="camp-light-hint" hidden>
+                    <span class="stat-icon camp-rest-hint" id="camp-light-hint" data-rest-hint="light" hidden>
                       <img src="assets/resources/light.png" alt="Пополнить фонарь у костра" width="96" height="96">
                     </span>
-                    <span class="stat-icon camp-rest-hint camp-stamina-hint" id="camp-stamina-hint" hidden>
+                    <span class="stat-icon camp-rest-hint camp-stamina-hint" id="camp-stamina-hint" data-rest-hint="stamina" hidden>
                       <img src="assets/resources/stamina.png" alt="Восстановить запас сил у костра" width="96" height="96">
                     </span>
                   </span>
@@ -65,6 +65,38 @@
               <div class="camp-hotspot camp-hotspot-workshop">
                 <span class="camp-spot-area" aria-hidden="true"></span>
                 <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Мастерская</button>
+              </div>
+            </div>
+            <div class="camp-spots village-spots" id="village-spots" role="group" aria-label="Здания деревни" hidden>
+              <div class="camp-hotspot village-hotspot-tavern">
+                <span class="village-spot-highlight" aria-hidden="true"></span>
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">
+                  Таверна
+                  <span class="camp-rest-hints">
+                    <span class="stat-icon camp-rest-hint" data-rest-hint="light" hidden>
+                      <img src="assets/resources/light.png" alt="Пополнить фонарь в таверне" width="96" height="96">
+                    </span>
+                    <span class="stat-icon camp-rest-hint camp-stamina-hint" data-rest-hint="stamina" hidden>
+                      <img src="assets/resources/stamina.png" alt="Восстановить запас сил в таверне" width="96" height="96">
+                    </span>
+                  </span>
+                </button>
+              </div>
+              <div class="camp-hotspot village-hotspot-craft">
+                <span class="village-spot-highlight" aria-hidden="true"></span>
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Ремесленник</button>
+              </div>
+              <div class="camp-hotspot village-hotspot-forge">
+                <span class="village-spot-highlight" aria-hidden="true"></span>
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="forge" aria-controls="details" aria-pressed="false">Кузнец</button>
+              </div>
+              <div class="camp-hotspot village-hotspot-alchemist">
+                <span class="village-spot-highlight" aria-hidden="true"></span>
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <button class="camp-spot" type="button" data-camp-section="alchemist" aria-controls="details" aria-pressed="false">Алхимик</button>
               </div>
             </div>
             <div class="map-plot" id="map-plot">
@@ -125,7 +157,7 @@
     </div>
     <div class="departure-warning" id="departure-warning"></div>
     <form class="departure-actions" method="dialog">
-      <button class="action" type="submit" value="camp" autofocus>В лагерь</button>
+      <button class="action" type="submit" value="camp" autofocus>В деревню</button>
       <button class="action primary" type="submit" value="enter">Выйти на локацию</button>
     </form>
   </dialog>

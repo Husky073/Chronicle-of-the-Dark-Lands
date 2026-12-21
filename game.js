@@ -54,17 +54,31 @@ const EQUIPMENT = {
   oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
 };
 
+const HUBS = {
+  camp: {
+    id: "camp", title: "Лагерь", to: "в лагерь", at: "в лагере", genitive: "лагеря", restPlace: "У костра",
+    sections: { fire: "Костёр", storage: "Кладовая", workshop: "Мастерская" },
+    lensSection: "workshop", bridgeSection: "workshop"
+  },
+  village: {
+    id: "village", title: "Деревня", to: "в деревню", at: "в деревне", genitive: "деревни", restPlace: "В таверне",
+    sections: { fire: "Таверна", storage: "Кладовая", workshop: "Ремесленник", forge: "Кузнец", alchemist: "Алхимик" },
+    lensSection: "alchemist", bridgeSection: "forge"
+  }
+};
+const blackwood = { name: "Чернолесье", x: 54, y: 46, available: true, hub: "village" };
+
 const prologue = {
   title: "Северный тракт",
   start: "trail",
   exit: "camp",
   points: {
-    trail: { name: "Тракт", x: 12, y: 70, icon: "◇", text: "Две дороги сходятся на развилке. До лагеря хватит одного полного фонаря." },
+    trail: { name: "Тракт", x: 12, y: 70, icon: "◇", text: "Две дороги сходятся на развилке. До деревни хватит одного полного фонаря." },
     fork: { name: "Развилка", x: 31, y: 53, icon: "◇", text: "Верхняя тропа короче, но её перекрывает завал. Нижняя ведёт к припасам на старом посту." },
-    rubble: { name: "Завал", x: 54, y: 31, icon: "✕", text: "За камнями видны огни лагеря. Разобрать завал можно за одну единицу света." },
+    rubble: { name: "Завал", x: 54, y: 31, icon: "✕", text: "За камнями видны огни деревни. Разобрать завал можно за одну единицу света." },
     hollow: { name: "Лощина", x: 49, y: 75, icon: "◇", text: "Обходная тропа ведёт к старому посту." },
-    post: { name: "Старый пост", x: 70, y: 63, icon: "◆", text: "В тайнике осталась одна деталь для фонаря. Отсюда до лагеря два света.", metal: 1 },
-    camp: { name: "Лагерь", x: 85, y: 37, icon: "⌂", text: "У огня можно пополнить фонарь и открыть карту мира." }
+    post: { name: "Старый пост", x: 70, y: 63, icon: "◆", text: "В тайнике осталась одна деталь для фонаря. Отсюда до деревни два света.", metal: 1 },
+    camp: { name: "Деревня", x: 85, y: 37, icon: "⌂", text: "В таверне можно отдохнуть перед вылазкой." }
   },
   paths: [
     ["trail", "fork", 1], ["fork", "rubble", 1], ["fork", "hollow", 1],
@@ -74,11 +88,12 @@ const prologue = {
 
 const regions = {
   forest: {
+    hub: blackwood.hub,
     title: "Сумеречный лес", x: 30, y: 46, icon: "forest",
     text: "В лесу можно найти металл или наткнуться на зверя. Исследуйте точки, чтобы узнать, что там ждёт.",
     start: "entry", exit: "entry",
     points: {
-      entry: { name: "Опушка", x: 15, y: 67, icon: "⌂", text: "Здесь можно покинуть регион и донести находки до лагеря." },
+      entry: { name: "Опушка", x: 15, y: 67, icon: "⌂", text: "Отсюда можно вернуться с добычей." },
       fork: { name: "Перекрёсток", x: 39, y: 49, icon: "◇", text: "Отсюда можно выйти к сторожке или на Просеку." },
       resource: { name: "Просека", x: 76, y: 71, icon: "◇", text: "За Просекой тропа ведёт к Дальнему складу." },
       fight: { name: "Сторожка", x: 73, y: 29, icon: "◇", text: "Старая сторожка стоит у северной тропы." },
@@ -90,11 +105,12 @@ const regions = {
     ]
   },
   quarry: {
+    hub: blackwood.hub,
     title: "Седой карьер", x: 76, y: 60, icon: "quarry",
     text: "В карьере можно найти металл, а на тропах попадается бродячий страж. Исследуйте точки, чтобы узнать, что там ждёт.",
     start: "entry", exit: "entry",
     points: {
-      entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт обратно в лагерь." },
+      entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт к выходу из карьера." },
       fork: { name: "Каменный мост", x: 43, y: 53, icon: "◇", text: "За мостом тропы расходятся к отвалу и нижнему складу." },
       resource: { name: "Отвал", x: 75, y: 43, icon: "◇", text: "За отвалом тропа ведёт в Нижнюю штольню." },
       fight: { name: "Нижний склад", x: 73, y: 74, icon: "◇", text: "Склад устроен под обрывом." },
@@ -112,11 +128,10 @@ const EXPEDITION_EVENTS = {
   metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
   forestEnemy: { enemy: "Лесной зверь", openingIntent: "attack", text: "Лесной зверь преграждает путь. Его можно обойти или вступить в бой." },
   quarryEnemy: { enemy: "Бродячий страж", openingIntent: "guard", text: "Бродячий страж заметил вас. Можно вступить в бой или продолжить путь." },
-  rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до лагеря." },
+  rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до выхода." },
   amulet: { enemy: "Бродячий страж", openingIntent: "guard", amulet: true, text: "Бродячий страж охраняет тайник с амулетом." }
 };
 
-const blackwood = { name: "Чернолесье", x: 54, y: 46, available: true };
 const worldRegions = [
   blackwood,
   { name: "Старый Вал", x: 30, y: 22 },
@@ -130,7 +145,7 @@ const worldRegions = [
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
-  "camp-spots", "camp-light-hint", "camp-stamina-hint", "departure-dialog", "departure-warning",
+  "camp-spots", "village-spots", "departure-dialog", "departure-warning",
   "expedition-event-dialog", "expedition-event-title", "expedition-event-description",
   "nav-camp", "nav-hero", "map-world", "map-location", "fullscreen-button",
   "journal-panel", "quest-list", "completed-quest-list",
@@ -143,6 +158,18 @@ let heroOpen = false;
 let selectedHeroSlot = null;
 let worldMapOpen = false;
 let questJournal;
+
+function currentHub(region = state.region) {
+  return HUBS[regions[region]?.hub] ?? HUBS.camp;
+}
+
+function hubSpots() {
+  return elements[currentHub().id + "-spots"];
+}
+
+function hubSpotSection(section = state.campSection) {
+  return currentHub().id === "village" && section === "storage" ? "workshop" : section;
+}
 
 function freshRun(message = "") {
   return {
@@ -342,7 +369,8 @@ function routeToPoints(map, goals, { from = state.point, loaded = carryingCrate(
   return null;
 }
 
-function enterCamp(message) {
+function enterHub(message) {
+  // Keep the saved view shared by villages and camps.
   state.view = "camp";
   state.campSection = null;
   state.point = null;
@@ -357,8 +385,12 @@ function enterCamp(message) {
   log(message);
 }
 
+function canReturnToHub() {
+  return state.view === "region" && state.point === currentMap().exit && !state.battle && !expeditionDecisionRequired();
+}
+
 function finishExpedition() {
-  if (state.view !== "region" || state.point !== currentMap().exit || state.battle || guardsBlocking()) return;
+  if (!canReturnToHub()) return;
   const loot = expeditionLoot();
   const metal = carriedMetal();
   const deliveredCrate = carryingCrate();
@@ -369,23 +401,24 @@ function finishExpedition() {
   if (state.carriedRope) state.storedRope = true;
   if (deliveredAmulet) state.amulet = "stored";
   if (firstCrate) state.crateDelivered = true;
+  const hub = currentHub();
   let message = loot
-    ? `Добыча доставлена в лагерь — ${loot}.`
-    : "Вы вернулись в лагерь.";
+    ? `Добыча доставлена ${hub.to} — ${loot}.`
+    : `Вы вернулись ${hub.to}.`;
   if (deliveredCrate) {
     const amount = metal === CRATE_METAL ? `${metal} металла` : `${metal} ед. металла`;
     message = `Ящик доставлен. На склад добавлено ${amount}.`;
   }
   if (firstCrate) message += " На карте Сумеречного леса отмечен патруль у моста.";
   if (deliveredAmulet) message += " Экипируйте находку в слоте «Амулет» на вкладке «Герой».";
-  enterCamp(message);
+  enterHub(message);
 }
 
 function failTrip(reason) {
   if (state.view === "prologue") {
     state = freshRun(`${reason} Вы снова на тракте с полным фонарём.`);
   } else {
-    enterCamp(`${reason} Добыча вылазки потеряна. В лагере можно начать новую.`);
+    enterHub(`${reason} Добыча вылазки потеряна. Подготовьтесь к новой вылазке.`);
   }
 }
 
@@ -407,7 +440,7 @@ function moveTo(to, previousResult = "") {
   state.selected = to;
   if (state.view === "prologue" && to === map.exit) {
     state.metal += state.cargo;
-    enterCamp("Лагерь найден. Посетите костёр, чтобы восстановить здоровье, свет и силы.");
+    enterHub("Вы добрались до деревни. Отдохните в таверне, чтобы восстановить здоровье, свет и силы.");
     return;
   }
   if (!state.light && to !== map.exit) {
@@ -461,10 +494,10 @@ function collect() {
   }
   if (event.rope) {
     state.carriedRope = true;
-    log("Трос собран. Донесите его до лагеря, чтобы сделать крюк.");
+    log(`Трос собран. Донесите его до ${currentHub().genitive}, чтобы сделать крюк.`);
   } else {
     state.cargo += event.metal;
-    log(`Найден металл +${event.metal}. Добычу нужно донести до лагеря.`);
+    log(`Найден металл +${event.metal}. Добычу нужно донести до ${currentHub().genitive}.`);
   }
   state.resolved.add(state.point);
 }
@@ -472,7 +505,7 @@ function collect() {
 function takeAmulet() {
   if (!eventAt(state, state.point)?.amulet || !state.resolved.has(state.point) || state.amulet || state.battle || guardsBlocking()) return;
   state.amulet = "carried";
-  log(`Найден ${AMULET_NAME.toLowerCase()}. Донесите его до лагеря.`);
+  log(`Найден ${AMULET_NAME.toLowerCase()}. Донесите его до ${currentHub().genitive}.`);
 }
 
 function takeCrate() {
@@ -506,7 +539,7 @@ function clearRubble() {
     return;
   }
   state.resolved.add("rubble");
-  log("Завал разобран. Открылась короткая тропа в лагерь.");
+  log("Завал разобран. Открылась короткая тропа в деревню.");
 }
 
 function isLightLow() {
@@ -529,12 +562,16 @@ function canDepart() {
   return state.health > 0 && state.light > 0;
 }
 
-function restAtCampfire() {
-  if (state.health === MAX_HEALTH && state.light === state.maxLight && state.stamina === MAX_STAMINA) return;
+function needsHubRest() {
+  return state.health < MAX_HEALTH || needsLightRefill() || state.stamina < MAX_STAMINA;
+}
+
+function restAtHub() {
+  if (state.view !== "camp" || state.campSection !== "fire" || !needsHubRest()) return;
   state.health = MAX_HEALTH;
   state.light = state.maxLight;
   state.stamina = MAX_STAMINA;
-  log("У костра восстановлены здоровье, свет и запас сил.");
+  log(`${currentHub().restPlace} восстановлены здоровье, свет и запас сил.`);
 }
 
 function startExpedition() {
@@ -692,21 +729,22 @@ function detourGuards() {
 }
 
 function applyUpgrade() {
-  if (state.view !== "camp" || !state.recovered || hasLens() || state.metal < UPGRADE_COST) return;
+  if (state.view !== "camp" || state.campSection !== currentHub().lensSection ||
+      !state.recovered || hasLens() || state.metal < UPGRADE_COST) return;
   state.metal -= UPGRADE_COST;
   state.maxLight = UPGRADED_LIGHT;
-  log("Линза установлена. Ёмкость фонаря выросла с 5 до 7. Пополните свет у костра.");
+  log(`Линза установлена. Ёмкость фонаря выросла с 5 до 7. ${currentHub().restPlace} можно пополнить свет.`);
 }
 
 function restoreBridge() {
-  if (state.view !== "camp" || state.bridgeRestored || state.metal < BRIDGE_COST) return;
+  if (state.view !== "camp" || state.campSection !== currentHub().bridgeSection || state.bridgeRestored || state.metal < BRIDGE_COST) return;
   state.metal -= BRIDGE_COST;
   state.bridgeRestored = true;
   log("Мост в Сумеречном лесу восстановлен. Между Опушкой и Просекой открыт прямой переход.");
 }
 
 function craftHook() {
-  if (state.view !== "camp" || !state.storedRope || state.hookCrafted) return;
+  if (state.view !== "camp" || state.campSection !== "workshop" || !state.storedRope || state.hookCrafted) return;
   state.storedRope = false;
   state.hookCrafted = true;
   log("Крюк собран.");
@@ -775,6 +813,10 @@ const actions = {
       state.campSection = null;
     }
   },
+  hubSection: section => {
+    if (state.view === "camp" && Object.hasOwn(currentHub().sections, section)) state.campSection = section;
+  },
+  rest: restAtHub,
   upgrade: applyUpgrade,
   bridge: restoreBridge,
   craft: craftHook,
@@ -793,7 +835,7 @@ function button(label, action, { detail = "", note = "", value = "", primary = f
 
 function renderEquipmentOptions() {
   if (!state.hookCrafted) return "";
-  if (state.view !== "camp") return '<p class="description">Сменить инструмент можно в лагере.</p>';
+  if (state.view !== "camp") return `<p class="description">Сменить инструмент можно ${currentHub().at}.</p>`;
   const choices = Object.entries(EQUIPMENT).map(([value, item]) =>
     button(item.name, "equip", { detail: item.detail, value, pressed: state.equipment === value })
   ).join("");
@@ -879,7 +921,7 @@ function describeMap() {
     }));
   }
   if (current && amulet) {
-    text = "В тайнике стража лежит амулет. Его можно экипировать в лагере.";
+    text = `В тайнике стража лежит амулет. Его можно экипировать ${currentHub().at}.`;
     buttons.push(button("Забрать амулет", "takeAmulet", { primary: true }));
   }
   if (current && event?.enemy && !resolved) {
@@ -913,7 +955,7 @@ function describeMap() {
   }
 
   const canLeave = state.view === "region" && state.point === map.exit;
-  if (canLeave) buttons.push(button("Вернуться в лагерь", "return", { primary: current && explored && !crate, detail: expeditionLoot() }));
+  if (canLeave) buttons.push(button(`Вернуться ${currentHub().to}`, "return", { primary: current && explored && !crate, detail: expeditionLoot() }));
 
   if (current && explored && resolved && !crate && !amulet) text = "Здесь всё собрано. Выберите следующий переход.";
   else if (state.view === "region" && explored && !event && !crate) text = "Здесь ничего не обнаружено.";
@@ -933,9 +975,26 @@ function describeMap() {
 }
 
 function describeCamp() {
-  if (state.campSection === "fire") {
+  const hub = currentHub();
+  const village = hub.id === "village";
+  const section = state.campSection;
+  const title = hub.sections[section];
+  if (section === "fire") {
+    if (village) {
+      const quest = describeQuests().find(quest => quest.id === "supplies");
+      return {
+        title,
+        text: "Отдых восстановит здоровье, свет и запас сил.",
+        rows: [],
+        buttons: [button("Отдохнуть", "rest", { primary: true, disabled: !needsHubRest() })],
+        afterActions: `<section class="village-quest">
+          <h4>${quest.title}</h4><p class="quest-status${quest.done ? " completed" : ""}">${quest.status}</p>
+          <p>${quest.text}</p>
+        </section>`
+      };
+    }
     return {
-      title: "Костёр",
+      title,
       text: "Здесь пополняются здоровье, фонарь и запас сил.",
       rows: [
         ["Здоровье", `${state.health} / ${MAX_HEALTH}`],
@@ -945,9 +1004,9 @@ function describeCamp() {
       buttons: []
     };
   }
-  if (state.campSection === "storage") {
+  if (section === "storage") {
     return {
-      title: "Кладовая",
+      title,
       text: "Здесь хранятся находки, доставленные из вылазок.",
       rows: [
         ["Металл на складе", state.metal],
@@ -955,34 +1014,53 @@ function describeCamp() {
         ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""],
         ...(state.amulet ? [[AMULET_NAME, state.amulet === "equipped" ? "Экипирован" : "В кладовой", "good"]] : [])
       ],
-      buttons: [renderEquipmentOptions()]
+      buttons: [renderEquipmentOptions(), village ? button("К ремесленнику", "hubSection", { value: "workshop" }) : ""]
     };
   }
-  if (state.hookCrafted) {
+  if (section === "forge") {
     return {
-      title: "Мастерская",
-      text: "Инструмент для вылазки можно выбрать в кладовой или на вкладке «Герой».",
-      rows: [["Крюк", "Собран", "good"]],
+      title,
+      text: state.bridgeRestored ? "Мост к Просеке открыт." : "Кузнец поможет восстановить мост к Просеке.",
+      rows: [],
       buttons: []
     };
   }
-  if (state.storedRope) {
+  const storage = village ? button("Кладовая", "hubSection", { value: "storage" }) : "";
+  if (section === "workshop" && state.hookCrafted) {
     return {
-      title: "Мастерская",
+      title,
+      text: "Инструмент для вылазки можно выбрать в кладовой или на вкладке «Герой».",
+      rows: [["Крюк", "Собран", "good"]],
+      buttons: [storage]
+    };
+  }
+  if (section === "workshop" && state.storedRope) {
+    return {
+      title,
       text: "Соберите крюк из троса, чтобы открыть короткий спуск из штольни к выходу.",
       rows: [["Трос на складе", "1", "good"], ["Путь от штольни до выхода", "3 → 1 свет"]],
-      buttons: [button("Собрать крюк", "craft", { primary: true })]
+      buttons: [button("Собрать крюк", "craft", { primary: true }), storage]
+    };
+  }
+  if (section === "workshop" && village) {
+    return {
+      title,
+      text: "Для сборки крюка понадобится трос из Нижней штольни.",
+      rows: [],
+      buttons: [storage]
     };
   }
   const installed = hasLens();
   const canUpgrade = state.recovered && state.metal >= UPGRADE_COST;
   const install = installed ? "" : button("Установить линзу", "upgrade", { disabled: !canUpgrade, primary: true });
   const effect = installed ? `Ёмкость · ${UPGRADED_LIGHT} ед. света` : `Ёмкость · ${BASE_LIGHT} → ${UPGRADED_LIGHT}`;
-  const text = installed
+  let text = installed
     ? "За тросом отправляйтесь в нижнюю штольню Седого карьера. Полного фонаря хватит на дорогу туда, сбор и возвращение."
-    : canUpgrade ? "" : "Соберите металл в первой вылазке и принесите его в лагерь.";
+    : canUpgrade ? "" : `Соберите металл в первой вылазке и принесите его ${hub.to}.`;
+  if (installed && state.storedRope) text = "Трос уже в кладовой. Соберите крюк у ремесленника.";
+  if (installed && state.hookCrafted) text = "Маслёнка пополняет фонарь на 2 света один раз за вылазку. Её можно взять в кладовой или на вкладке «Герой».";
   return {
-    title: "Мастерская",
+    title,
     feature: `<article class="camp-upgrade${installed ? " installed" : ""}">
       <img src="assets/lantern-lens.png" alt="" width="90" height="90">
       <div>
@@ -999,13 +1077,15 @@ function describeCamp() {
 }
 
 function describeQuests() {
+  const hub = currentHub();
+  const village = hub.id === "village";
   const onTrail = state.view === "prologue";
   const trail = {
     id: "trail",
     title: "Северный тракт",
     done: !onTrail,
     status: onTrail ? "В пути" : "Выполнено",
-    text: onTrail ? "Доберитесь до лагеря по северному тракту." : "Вы добрались до лагеря.",
+    text: onTrail ? "Доберитесь до деревни по Северному тракту." : "Вы добрались до деревни.",
     target: { sites: { prologue: [prologue.exit] } }
   };
   if (!trail.done) return [trail];
@@ -1013,10 +1093,10 @@ function describeQuests() {
   const metal = carriedMetal();
   const lensReady = state.recovered && state.metal >= UPGRADE_COST;
   const lensDelivery = metal > 0 && state.metal + metal >= UPGRADE_COST;
-  const lensTarget = lensReady || lensDelivery ? { campSection: "workshop", action: "upgrade" } : { explore: true };
+  const lensTarget = lensReady || lensDelivery ? { campSection: hub.lensSection, action: "upgrade" } : { explore: true };
   const bridgeReady = state.metal >= BRIDGE_COST;
   const bridgeDelivery = metal > 0 && state.metal + metal >= BRIDGE_COST;
-  const bridgeTarget = bridgeReady || bridgeDelivery ? { campSection: "workshop", action: "bridge" } : { explore: true };
+  const bridgeTarget = bridgeReady || bridgeDelivery ? { campSection: hub.bridgeSection, action: "bridge" } : { explore: true };
   const crateTarget = { sites: { forest: [state.crateLocation ?? "warehouse"] } };
   const droppedCrate = state.crateLocation !== "warehouse" && regions.forest.points[state.crateLocation];
 
@@ -1026,9 +1106,9 @@ function describeQuests() {
       id: "lens", title: "Линза фонаря", done: hasLens(),
       status: hasLens() ? "Выполнено" : lensReady ? "К установке" : lensDelivery ? "Доставка металла" : "Сбор металла",
       text: hasLens() ? `Ёмкость фонаря выросла до ${UPGRADED_LIGHT} единиц света.`
-        : lensReady ? "Установите линзу в мастерской."
-          : lensDelivery ? "Донесите собранный металл до лагеря."
-            : `Принесите в лагерь ${UPGRADE_COST} металла для линзы.`,
+        : lensReady ? `Установите линзу ${village ? "у алхимика" : "в мастерской"}.`
+          : lensDelivery ? `Донесите собранный металл до ${hub.genitive}.`
+            : `Принесите ${hub.to} ${UPGRADE_COST} металла для линзы.`,
       target: lensTarget
     },
     {
@@ -1036,9 +1116,9 @@ function describeQuests() {
       status: state.hookCrafted ? "Выполнено" : state.storedRope ? "К сборке"
         : state.carriedRope ? "Доставка троса" : hasLens() ? "В работе" : "После линзы",
       text: state.hookCrafted ? "Крюк собран. Возьмите его в вылазку для короткого спуска из штольни."
-        : state.storedRope ? "Трос в кладовой. Соберите крюк в мастерской."
-          : state.carriedRope ? "Донесите трос до лагеря."
-            : hasLens() ? "Возьмите трос в нижней штольне Седого карьера и вернитесь в лагерь."
+        : state.storedRope ? `Трос в кладовой. Соберите крюк ${village ? "у ремесленника" : "в мастерской"}.`
+          : state.carriedRope ? `Донесите трос до ${hub.genitive}.`
+            : hasLens() ? `Возьмите трос в нижней штольне Седого карьера и вернитесь ${hub.to}.`
               : "Сначала установите линзу для вылазки в нижнюю штольню.",
       target: state.storedRope || state.carriedRope ? { campSection: "workshop", action: "craft" }
         : hasLens() ? { sites: { quarry: ["shaft"] } } : lensTarget
@@ -1047,11 +1127,11 @@ function describeQuests() {
       id: "supplies", title: "Дорога снабжения", done: state.crateDelivered,
       status: state.crateDelivered ? "Выполнено" : carryingCrate() ? "Доставка ящика"
         : droppedCrate || state.bridgeRestored ? "Поиск ящика" : "Подготовка",
-      text: state.crateDelivered ? "Первый ящик доставлен в лагерь. Теперь мост охраняет патруль."
-        : carryingCrate() ? "Донесите ящик до выхода и вернитесь в лагерь."
+      text: state.crateDelivered ? `Первый ящик доставлен ${hub.to}. Теперь мост охраняет патруль.`
+        : carryingCrate() ? `Донесите ящик до выхода и вернитесь ${hub.to}.`
           : droppedCrate ? `Заберите оставленный ящик в точке «${droppedCrate.name}».`
-            : state.bridgeRestored ? "Доставьте ящик с Дальнего склада в лагерь."
-              : `Восстановите мост к Просеке за ${BRIDGE_COST} металла, затем доставьте ящик с Дальнего склада.`,
+            : state.bridgeRestored ? `Доставьте ящик с Дальнего склада ${hub.to}.`
+              : `Восстановите мост к Просеке ${village ? "у кузнеца " : ""}за ${BRIDGE_COST} металла, затем доставьте ящик с Дальнего склада.`,
       target: carryingCrate() ? { campSection: "storage" } : droppedCrate || state.bridgeRestored ? crateTarget : bridgeTarget
     }
   ];
@@ -1059,6 +1139,7 @@ function describeQuests() {
 
 function describeLocationMap() {
   const region = regions[state.selected];
+  const hub = currentHub();
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
     if (!state.amulet) rows.push(["Артефакт", "Нижний склад"]);
@@ -1073,11 +1154,11 @@ function describeLocationMap() {
   return {
     preview: state.selected,
     title: region.title,
-    text: canDepart() ? region.text : "Для вылазки нужно восстановить свет и здоровье у костра.",
+    text: canDepart() ? region.text : `Для вылазки нужно восстановить свет и здоровье ${hub.restPlace.toLowerCase()}.`,
     rows,
     buttons: [
       button("Войти в локацию", "enter", { primary: true, disabled: !canDepart() }),
-      button("Назад в лагерь", "camp")
+      button(`Назад ${hub.to}`, "camp")
     ]
   };
 }
@@ -1174,7 +1255,7 @@ function describeHeroSlots() {
     amulet: {
       label: "Амулет", icon: "amulet", item: state.amulet === "equipped" ? AMULET_NAME : undefined,
       shortItem: state.amulet === "equipped" ? "Второго удара" : undefined,
-      text: state.amulet === "carried" ? "Донесите амулет до лагеря, чтобы экипировать его."
+      text: state.amulet === "carried" ? `Донесите амулет до ${currentHub().genitive}, чтобы экипировать его.`
         : state.amulet ? AMULET_SKILL : "Артефакт можно найти на Нижнем складе Седого карьера."
     },
     armor: { label: "Броня", icon: "armor" },
@@ -1311,6 +1392,7 @@ function renderDetails() {
     body.innerHTML = renderHeroDetails();
     return;
   }
+  const hub = currentHub();
   const result = state.lastResult ? '<p class="action-result"></p>' : "";
   const show = markup => {
     body.innerHTML = markup;
@@ -1321,7 +1403,7 @@ function renderDetails() {
     show(`<section class="world-summary" aria-labelledby="world-region-title">
       <div class="world-region-preview" aria-hidden="true"></div>
       <h3 id="world-region-title">${blackwood.name}</h3>
-      <p class="description">Лагерь, Сумеречный лес и Седой карьер.</p>
+      <p class="description">${HUBS[blackwood.hub].title}, Сумеречный лес и Седой карьер.</p>
       ${result}
       ${button("Открыть", "locationMap", { primary: true })}
     </section>`);
@@ -1331,8 +1413,9 @@ function renderDetails() {
   const inCamp = state.view === "camp";
   const campMap = inCamp ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
-    const needsRest = needsLightRefill() || state.health < MAX_HEALTH || state.stamina < MAX_STAMINA;
-    show(`<p class="description">${needsRest ? "У костра можно восстановить здоровье, свет и силы." : "Выберите место на сцене."}</p>
+    const prompt = needsHubRest() ? `${hub.restPlace} можно восстановить здоровье, свет и силы.`
+      : hub.id === "village" ? "Выберите здание." : "Выберите место на сцене.";
+    show(`<p class="description">${prompt}</p>
       <div class="camp-footer">${result}${campMap}</div>`);
     return;
   }
@@ -1344,7 +1427,8 @@ function renderDetails() {
   else if (inCamp) details = describeCamp();
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
-  if (inCamp && state.campSection === "workshop" && (hasLens() || state.metal >= BRIDGE_COST || state.bridgeRestored)) {
+  if (inCamp && state.campSection === hub.bridgeSection &&
+      (hub.id === "village" || hasLens() || state.metal >= BRIDGE_COST || state.bridgeRestored)) {
     if (state.crateDelivered) {
       details.rows.push(["Сумеречный лес", "Патруль на мосту", "danger"]);
     }
@@ -1373,7 +1457,7 @@ function renderDetails() {
     ${details.label ? `<div class="kicker">${details.label}</div>` : ""}
     <div class="details-title">
       <h3>${details.title}</h3>
-      ${inCamp ? '<button class="icon-button" type="button" data-close-camp aria-label="Закрыть панель лагеря">×</button>' : ""}
+      ${inCamp ? '<button class="icon-button" type="button" data-close-camp aria-label="Закрыть панель действий">×</button>' : ""}
     </div>
     ${details.feature ? "" : description}
     </header>
@@ -1381,6 +1465,7 @@ function renderDetails() {
     ${!details.notice || details.notice === "cache" ? `<ul class="status-list">${details.rows.map(statusRow).join("")}</ul>` : ""}
     ${feedback}
     <div class="actions">${details.buttons.join("")}${renderOilAction()}</div>
+    ${details.afterActions ?? ""}
     ${details.directions?.length ? `<section class="next-routes" aria-label="Идти дальше">
       <h3>Идти дальше</h3>
       ${details.directions.join("")}
@@ -1391,10 +1476,12 @@ function renderDetails() {
 function renderNavigation() {
   const inPrologue = state.view === "prologue";
   const inRegion = state.view === "region";
-  const atExit = inRegion && !state.battle && !guardsBlocking() && state.point === regions[state.region].exit;
+  const hub = currentHub();
   const camp = elements["nav-camp"];
-  camp.disabled = inPrologue || (inRegion && !atExit);
-  camp.title = inPrologue ? "Откроется после пролога" : camp.disabled ? "Вернитесь к выходу из региона" : "Лагерь";
+  camp.disabled = inPrologue || (inRegion && !canReturnToHub());
+  camp.title = inPrologue ? "Откроется после пролога" : camp.disabled ? "Вернитесь к выходу из региона" : hub.title;
+  camp.firstElementChild.className = `nav-icon nav-icon-${hub.id}`;
+  camp.lastElementChild.textContent = hub.title;
   const world = elements["map-world"];
   world.disabled = inPrologue;
   world.title = inPrologue ? "Откроется после пролога" : "Карта мира";
@@ -1425,21 +1512,22 @@ function renderHud() {
 }
 
 function renderJournal() {
+  const hub = currentHub();
   const lookingForRope = ropeQuestActive(state);
   let campObjective = "Добудьте металл для линзы";
   if (state.hookCrafted) campObjective = "Подготовьтесь к следующей вылазке";
   else if (state.storedRope) campObjective = "Соберите крюк из троса";
   else if (lookingForRope) campObjective = "Отправляйтесь в Седой карьер";
-  else if (state.recovered) campObjective = state.metal >= UPGRADE_COST ? "Установите линзу в лагере" : "Соберите металл для линзы";
+  else if (state.recovered) campObjective = state.metal >= UPGRADE_COST ? `Установите линзу ${hub.at}` : "Соберите металл для линзы";
 
   let regionObjective = "Соберите металл или победите в бою";
-  if (carryingCrate()) regionObjective = "Донесите ящик до лагеря";
-  else if (state.carriedRope) regionObjective = "Донесите трос до лагеря";
+  if (carryingCrate()) regionObjective = `Донесите ящик до ${hub.genitive}`;
+  else if (state.carriedRope) regionObjective = `Донесите трос до ${hub.genitive}`;
   else if (lookingForRope && state.region === "quarry") regionObjective = "Возьмите трос в нижней штольне";
-  else if (state.cargo) regionObjective = "Донесите добычу до лагеря";
+  else if (state.cargo) regionObjective = `Донесите добычу до ${hub.genitive}`;
 
   const objectives = {
-    prologue: "Доберитесь до лагеря",
+    prologue: "Доберитесь до деревни",
     camp: campObjective,
     "location-map": lookingForRope ? "Выберите Седой карьер для поиска троса" : "Выберите локацию для вылазки",
     region: regionObjective
@@ -1493,9 +1581,9 @@ function renderQuestJournal() {
 function questHintPoints(target) {
   if (!target) return [];
   const scene = elements.scene.dataset.scene;
-  if (scene === "world-map") return ["locationMap"];
+  if (scene === "world-map") return target.campSection ? ["camp"] : ["locationMap"];
   if (scene === "camp") {
-    if (target.campSection) return [target.campSection];
+    if (target.campSection) return [hubSpotSection(target.campSection), target.campSection];
     return canDepart() ? ["worldMap"] : ["fire"];
   }
   if (scene === "location-map") {
@@ -1523,7 +1611,7 @@ function questHintPoints(target) {
 function renderQuestHints(target = trackedQuest()?.target) {
   const points = questHintPoints(target);
   const pins = [...elements.pins.querySelectorAll("button")];
-  const spots = [...elements["camp-spots"].querySelectorAll("button")];
+  const spots = [...hubSpots().querySelectorAll("button")];
   const actions = [...elements["details-body"].querySelectorAll("button[data-action]")].filter(control => !control.disabled);
   const workshopAction = elements.scene.dataset.scene === "camp" && target?.action && target.campSection === state.campSection
     ? actions.find(control => control.dataset.action === target.action) : null;
@@ -1531,7 +1619,7 @@ function renderQuestHints(target = trackedQuest()?.target) {
   const buttons = [...pins, ...spots, ...actions];
   for (const control of buttons) {
     const { action, value, campSection } = control.dataset;
-    const point = campSection ?? (action === "select" && pins.includes(control) ? value : action);
+    const point = campSection ?? (action === "hubSection" || (action === "select" && pins.includes(control)) ? value : action);
     const marked = !control.disabled && (control === workshopAction || points.includes(point));
     control.toggleAttribute("data-quest-target", marked);
     control.toggleAttribute("data-next-step", control === next);
@@ -1553,8 +1641,10 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
     const spot = spots.find(control => points.includes(control.dataset.campSection))
       ?? (!canDepart() ? spots.find(control => control.dataset.campSection === "fire") : null);
     if (spot && spot.dataset.campSection !== state.campSection) return spot;
-    return primary ?? findAction("worldMap");
+    return actions.find(control => control.dataset.action === "hubSection" && points.includes(control.dataset.value))
+      ?? primary ?? findAction("worldMap");
   }
+  if (scene === "world-map" && points.includes("camp")) return pins.find(control => control.dataset.action === "camp" && !control.disabled);
   if (scene === "location-map" && points.length && !points.includes(state.selected)) {
     if (points.includes("camp")) return findAction("camp");
     const pin = pins.find(control => points.includes(control.dataset.value));
@@ -1600,14 +1690,25 @@ function describeRoute(from, to, light, kind) {
 }
 
 function renderWorldPins() {
-  return worldRegions.map(({ name, x, y, available }) => {
+  const markers = worldRegions.map(({ name, x, y, available }) => {
     const attributes = available ? ' data-action="locationMap" data-value=""' : ` disabled aria-label="${name}, закрыто"`;
     return `<button class="world-pin ${available ? "world-region-open" : "world-region-locked"}" type="button"
       style="--map-x:${x}%;top:${y}%"${attributes}>
       <span class="${available ? "atlas-icon forest" : "atlas-lock"}" aria-hidden="true"></span>
       <span>${name}</span>
     </button>`;
-  }).join("");
+  });
+  if (state.view !== "prologue") markers.push(renderHubPin(47, 64));
+  return markers.join("");
+}
+
+function renderHubPin(x, y) {
+  const hub = currentHub();
+  const disabled = state.view === "region" && !canReturnToHub();
+  return `<button class="world-pin world-camp" type="button" style="--map-x:${x}%;top:${y}%" data-action="camp" data-value=""
+    ${disabled ? ' disabled title="Вернитесь к выходу из региона"' : ""}>
+    <span class="atlas-icon ${hub.id}" aria-hidden="true"></span><span>${hub.title}</span>
+  </button>`;
 }
 
 function renderLocationMapPins() {
@@ -1619,9 +1720,7 @@ function renderLocationMapPins() {
       <span>${region.title}${patrol ? '<small>Патруль на мосту</small>' : ""}</span>
     </button>`;
   });
-  markers.push(`<button class="world-pin world-camp" type="button" style="--map-x:45%;top:85%" data-action="camp" data-value="">
-    <span class="atlas-icon camp" aria-hidden="true"></span><span>Лагерь</span>
-  </button>`);
+  markers.push(renderHubPin(45, 85));
   return markers.join("");
 }
 
@@ -1743,7 +1842,8 @@ function renderScene() {
   elements.scene.dataset.scene = scene;
   elements.scene.dataset.region = state.region;
   const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
-  const titles = { camp: "Лагерь", "world-map": "Карта мира", "location-map": blackwood.name };
+  const hub = currentHub();
+  const titles = { camp: hub.title, "world-map": "Карта мира", "location-map": blackwood.name };
   elements["scene-title"].textContent = heroOpen ? "Герой" : battle ? location : map?.title ?? titles[scene];
   elements["scene-content"].inert = heroOpen;
   elements["hero-panel"].hidden = !heroOpen;
@@ -1756,14 +1856,14 @@ function renderScene() {
   else if (scene === "location-map") elements.pins.innerHTML = renderLocationMapPins();
   else elements.pins.innerHTML = map && !battle ? renderPins(map) : "";
   elements["map-plot"].hidden = scene === "camp" || scene === "combat";
-  elements["camp-spots"].hidden = scene !== "camp";
-  elements["camp-spots"].dataset.upgraded = hasLens();
-  if (scene === "camp") renderCampSpots();
+  elements["camp-spots"].hidden = scene !== "camp" || hub.id !== "camp";
+  elements["village-spots"].hidden = scene !== "camp" || hub.id !== "village";
+  if (scene === "camp") renderHubSpots();
   let transitionLegend = "";
   if (map === regions.quarry) {
     transitionLegend = `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`;
   } else if (map === regions.forest) {
-    const bridgeStatus = state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере";
+    const bridgeStatus = state.bridgeRestored ? "Восстановлен" : `Ремонт ${hub.at}`;
     transitionLegend = bridgePatrolWaiting()
       ? '<span>Патруль перехватывает добычу на пути к Опушке</span>'
       : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
@@ -1787,15 +1887,17 @@ function renderScene() {
   if (changedScreen) window.scrollTo(0, 0);
 }
 
-function renderCampSpots() {
-  const lightHint = elements["camp-light-hint"];
+function renderHubSpots() {
+  const spots = hubSpots();
+  spots.dataset.upgraded = hasLens();
+  const lightHint = spots.querySelector('[data-rest-hint="light"]');
   lightHint.hidden = !needsLightRefill();
   lightHint.classList.toggle("low", isLightLow());
-  const staminaHint = elements["camp-stamina-hint"];
+  const staminaHint = spots.querySelector('[data-rest-hint="stamina"]');
   staminaHint.hidden = !needsStaminaRest();
   staminaHint.classList.toggle("low", isStaminaCritical());
-  for (const hotspot of elements["camp-spots"].querySelectorAll("button")) {
-    hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === state.campSection);
+  for (const hotspot of spots.querySelectorAll("button")) {
+    hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === hubSpotSection());
   }
 }
 
@@ -1803,7 +1905,7 @@ function closeCampSection() {
   if (state.campSection === null) return;
   state.campSection = null;
   saveProgress();
-  renderCampSpots();
+  renderHubSpots();
   renderDetails();
   renderQuestHints();
   elements["details-body"].scrollTop = 0;
@@ -1834,8 +1936,8 @@ elements.scene.addEventListener("click", event => {
     return;
   }
   state.campSection = target.dataset.campSection;
-  const atFire = state.campSection === "fire";
-  if (atFire) restAtCampfire();
+  const atFire = state.campSection === "fire" && currentHub().id === "camp";
+  if (atFire) restAtHub();
   saveProgress(atFire);
   render();
   elements["details-body"].scrollTop = 0;
@@ -1843,7 +1945,7 @@ elements.scene.addEventListener("click", event => {
 
 elements.details.addEventListener("click", event => {
   if (!event.target.closest("[data-close-camp]") || state.view !== "camp") return;
-  const currentSpot = elements["camp-spots"].querySelector('[aria-pressed="true"]');
+  const currentSpot = hubSpots().querySelector('[aria-pressed="true"]');
   closeCampSection();
   const target = heroOpen ? elements["hero-panel"] : currentSpot;
   target?.focus({ preventScroll: true });
@@ -1959,7 +2061,10 @@ function showDepartureWarning() {
     ? `<p>Запас сил — <strong>${state.stamina} / ${MAX_STAMINA}</strong>. Сил может не хватить в бою.</p>` : "";
   if (!light && !stamina) return false;
   elements["departure-warning"].innerHTML = light + stamina;
-  elements["departure-dialog"].showModal();
+  const dialog = elements["departure-dialog"];
+  const to = currentHub().to;
+  dialog.querySelector('[value="camp"]').textContent = to[0].toUpperCase() + to.slice(1);
+  dialog.showModal();
   return true;
 }
 

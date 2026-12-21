@@ -4,7 +4,7 @@ const PROGRESS_KEY = "chronicle-of-the-dark-lands.v1";
 const PLAY_MODES = ["player", "developer"];
 const EDITABLE_RESOURCES = ["metal", "cargo", "health", "light", "stamina"];
 const DEVELOPER_CHECKPOINTS = {
-  camp: "Лагерь после пролога",
+  camp: "Деревня после пролога",
   lens: "Линза установлена",
   equipped: "Крюк и мост готовы",
   warehouse: "Дальний склад перед подъёмом ящика",
@@ -150,7 +150,7 @@ function saveProgress(captureCamp = false) {
   const slot = progressSlots[progressMode];
   const current = snapshotGame(state);
   slot.current = current;
-  if (captureCamp && state.view === "camp") slot.checkpoint = { label: "Последний лагерь", game: current };
+  if (captureCamp && state.view === "camp") slot.checkpoint = { label: currentHub().title, game: current };
 
   try {
     const key = PROGRESS_KEY + "." + progressMode;
@@ -209,11 +209,14 @@ function renderProgressMenu(message) {
   const select = progressUI["checkpoint-select"];
   const checkpoint = progressSlots[progressMode].checkpoint;
   const options = [];
-  if (checkpoint) options.push(new Option(checkpoint.label, "latest"));
+  if (checkpoint) {
+    const label = checkpoint.label === "Последний лагерь" ? currentHub(checkpoint.game.region).title : checkpoint.label;
+    options.push(new Option(label, "latest"));
+  }
   if (developer) {
     for (const [key, label] of Object.entries(DEVELOPER_CHECKPOINTS)) options.push(new Option(label, key));
   }
-  select.replaceChildren(...(options.length ? options : [new Option("Появится после возвращения в лагерь", "")]));
+  select.replaceChildren(...(options.length ? options : [new Option("Появится после завершения пролога", "")]));
   select.disabled = !options.length;
   progressUI["checkpoint-load"].disabled = !options.length;
 
@@ -251,7 +254,7 @@ function loadCheckpoint(event) {
   const slot = progressSlots[progressMode];
   if (key === "latest") {
     if (!slot.checkpoint) return;
-    if (progressMode === "player" && !window.confirm("Вернуться к последнему лагерю? Прогресс после этой точки будет сброшен.")) return;
+    if (progressMode === "player" && !window.confirm("Вернуться к последней контрольной точке? Прогресс после неё будет сброшен.")) return;
     state = restoreGame(slot.checkpoint.game);
   } else {
     if (progressMode !== "developer" || !Object.hasOwn(DEVELOPER_CHECKPOINTS, key)) return;
