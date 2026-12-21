@@ -1,0 +1,67 @@
+name: Build portable PROD
+
+"on":
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/prod'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Build the triggering PROD revision
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected PROD checkout' }
+          git update-ref refs/remotes/origin/prod $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = node build-portable.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifest = tar.exe -xOf $archive 'Chronicle-of-the-Dark-Lands/game/portable-build.json' | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $manifest.revision -ne $env:GITHUB_SHA) { throw 'Unexpected PROD archive revision' }
+          $position = git rev-list --first-parent --count $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "CHRONICLE_ARCHIVE=$archive" >> $env:GITHUB_ENV
+          "CHRONICLE_VERSION=$($manifest.version)" >> $env:GITHUB_ENV
+          "CHRONICLE_PROD_POSITION=$position" >> $env:GITHUB_ENV
+
+      - name: Check out the public downloads repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Husky073/Chronicle-of-the-Dark-Lands-Downloads
+          ref: main
+          path: downloads
+          ssh-key: ${{ secrets.PROD_DOWNLOADS_DEPLOY_KEY }}
+
+      - name: Transfer the ZIP for publication
+        working-directory: downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(cygpath -u "$CHRONICLE_ARCHIVE")"
+          mkdir transfer
+          split -b 32M -d -a 4 "$archive" transfer/part-
+          checksum="$(sha256sum "$archive" | cut -d ' ' -f 1)"
+          node -e 'const [version, revision, position, sha256] = process.argv.slice(1); console.log(JSON.stringify({ version, revision, position: Number(position), sha256 }));' \
+            "$CHRONICLE_VERSION" "$GITHUB_SHA" "$CHRONICLE_PROD_POSITION" "$checksum" > transfer/manifest.json
+          git add -- transfer
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Stage PROD $CHRONICLE_VERSION"
+          tag="incoming-prod-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git push origin "HEAD:refs/tags/$tag"
+          echo "Publication: https://github.com/Husky073/Chronicle-of-the-Dark-Lands-Downloads/actions"
