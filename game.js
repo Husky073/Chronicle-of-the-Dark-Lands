@@ -1859,14 +1859,16 @@ function renderScene() {
   const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
   const hub = currentHub();
   const titles = { camp: hub.title, "world-map": "Карта мира", "location-map": blackwood.name };
-  elements["scene-title"].textContent = heroOpen ? "Герой" : battle ? location : map?.title ?? titles[scene];
+  const sceneTitle = battle ? location : map?.title ?? titles[scene];
+  elements["scene-title"].textContent = heroOpen ? "Герой" : sceneTitle;
   elements["scene-content"].inert = heroOpen;
   elements["hero-panel"].hidden = !heroOpen;
   elements["hero-panel"].innerHTML = heroOpen ? renderHero() : "";
-  const tags = { prologue: "Карта тракта", camp: "", "world-map": "", "location-map": "", combat: "Бой" };
-  elements["scene-tag"].innerHTML = scene === "region"
-    ? `${map.title}<span class="scene-tag-detail"> · карта вылазки</span>`
-    : tags[scene];
+  const mapType = { prologue: "карта тракта", "location-map": "карта региона", region: "карта вылазки" }[scene];
+  const standaloneTags = { "world-map": sceneTitle, combat: "Бой" };
+  elements["scene-tag"].innerHTML = mapType
+    ? `${sceneTitle}<span class="scene-tag-detail"> · ${mapType}</span>`
+    : standaloneTags[scene] ?? "";
   if (worldMapOpen) elements.pins.innerHTML = renderWorldPins();
   else if (scene === "location-map") elements.pins.innerHTML = renderLocationMapPins();
   else elements.pins.innerHTML = map && !battle ? renderPins(map) : "";
