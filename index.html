@@ -10,7 +10,6 @@
   <script src="game.js" defer></script>
 </head>
 <body>
-  <h1 id="scene-title" class="screen-title"></h1>
   <div class="game-shell">
     <header class="topbar">
       <div class="topbar-inner">
@@ -41,6 +40,7 @@
     <main>
       <div class="playfield">
         <section class="scene" id="scene" aria-labelledby="scene-title">
+          <h1 id="scene-title" class="sr-only"></h1>
           <div class="scene-content" id="scene-content">
             <div class="map-art" aria-hidden="true"></div>
             <div class="camp-spots" id="camp-spots" role="group" aria-label="Места в лагере" hidden>
