@@ -1980,14 +1980,14 @@ h1, h2, p { margin: 0; }
   position: absolute;
   top: var(--y);
   left: var(--x);
-  height: var(--figure-height);
+  height: calc(var(--figure-height) * 1.3);
   width: auto;
   max-width: none;
   filter: drop-shadow(0 6px 5px #090c0ad1);
-  transform: translate(-47%, -96%);
+  transform: translate(-50%, -90%);
   pointer-events: none;
 }
-.quarry-figure[data-flipped="true"] { transform: translate(-53%, -96%) scaleX(-1); }
+.quarry-figure[data-flipped="true"] { transform: translate(-50%, -90%) scaleX(-1); }
 .quarry-frame {
   position: relative;
   isolation: isolate;
