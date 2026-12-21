@@ -38,6 +38,24 @@
     </header>
 
     <main>
+      <section class="quarry-combat" id="quarry-combat" aria-labelledby="quarry-title" hidden>
+        <div class="quarry-arena">
+          <h1 id="quarry-title" tabindex="-1">Седой карьер</h1>
+          <div id="quarry-hexes" role="group" aria-label="Поле боя, пять на пять гексов"></div>
+          <span class="quarry-hero-ring" id="quarry-hero-ring" aria-hidden="true"></span>
+          <span class="quarry-swing" id="quarry-swing" aria-hidden="true" hidden>➜</span>
+          <img class="quarry-figure" loading="lazy" id="quarry-hero" src="assets/quarry-combat/hero.png" alt="Герой">
+          <img class="quarry-figure" loading="lazy" id="quarry-guard" src="assets/quarry-combat/guard.png" alt="Страж">
+          <div class="quarry-legend">
+            <span><i aria-hidden="true"></i>Зона удара</span>
+            <span><i aria-hidden="true"></i>Доступный шаг</span>
+          </div>
+        </div>
+        <aside class="quarry-panel" aria-labelledby="quarry-panel-title">
+          <h2 id="quarry-panel-title">Ваш ход</h2>
+          <div id="quarry-actions"></div>
+        </aside>
+      </section>
       <div class="playfield">
         <section class="scene" id="scene" aria-labelledby="scene-title">
           <h1 id="scene-title" class="sr-only"></h1>
