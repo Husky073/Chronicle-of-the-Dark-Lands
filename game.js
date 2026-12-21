@@ -1599,7 +1599,7 @@ function renderQuestJournal() {
 function questHintPoints(target) {
   if (!target) return [];
   const scene = elements.scene.dataset.scene;
-  if (scene === "world-map") return target.campSection ? ["camp"] : ["locationMap"];
+  if (scene === "world-map") return ["locationMap"];
   if (scene === "camp") {
     if (target.campSection) return [hubSpotSection(target.campSection), target.campSection];
     return canDepart() ? ["worldMap"] : ["fire"];
@@ -1662,7 +1662,6 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
     return actions.find(control => control.dataset.action === "hubSection" && points.includes(control.dataset.value))
       ?? primary ?? findAction("worldMap");
   }
-  if (scene === "world-map" && points.includes("camp")) return pins.find(control => control.dataset.action === "camp" && !control.disabled);
   if (scene === "location-map" && points.length && !points.includes(state.selected)) {
     if (points.includes("camp")) return findAction("camp");
     const pin = pins.find(control => points.includes(control.dataset.value));
@@ -1708,16 +1707,14 @@ function describeRoute(from, to, light, kind) {
 }
 
 function renderWorldPins() {
-  const markers = worldRegions.map(({ name, x, y, available }) => {
+  return worldRegions.map(({ name, x, y, available }) => {
     const attributes = available ? ' data-action="locationMap" data-value=""' : ` disabled aria-label="${name}, закрыто"`;
     return `<button class="world-pin ${available ? "world-region-open" : "world-region-locked"}" type="button"
       style="--map-x:${x}%;top:${y}%"${attributes}>
       <span class="${available ? "atlas-icon forest" : "atlas-lock"}" aria-hidden="true"></span>
       <span>${name}</span>
     </button>`;
-  });
-  if (state.view !== "prologue") markers.push(renderHubPin(47, 64));
-  return markers.join("");
+  }).join("");
 }
 
 function renderHubPin(x, y) {
