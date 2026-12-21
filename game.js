@@ -929,6 +929,7 @@ function describeHeroSlots() {
     head: { label: "Голова", icon: "hood" },
     amulet: {
       label: "Амулет", icon: "amulet", item: state.amulet === "equipped" ? AMULET_NAME : undefined,
+      shortItem: state.amulet === "equipped" ? "Второго удара" : undefined,
       text: state.amulet === "carried" ? "Донесите амулет до лагеря, чтобы экипировать его."
         : state.amulet ? AMULET_SKILL : "Артефакт можно найти на Нижнем складе Седого карьера."
     },
@@ -948,6 +949,57 @@ function describeHeroSlots() {
   };
 }
 
+function describeHeroSkills() {
+  const amuletEquipped = state.amulet === "equipped";
+  return {
+    "second-strike": {
+      label: "Пассивное умение", item: "Второй удар", empty: !amuletEquipped,
+      text: AMULET_SKILL,
+      rows: [[amuletEquipped ? "Источник" : "Требуется", AMULET_NAME, amuletEquipped ? "good" : ""]]
+    },
+    "empty-passive": {
+      label: "Пассивное умение", item: "Свободный слот", empty: true,
+      text: "В этом слоте нет пассивного умения."
+    },
+    strike: {
+      label: "Активное умение", item: "Удар мечом",
+      rows: [["Базовый урон", STRIKE_DAMAGE], ["Расход сил", STRIKE_STAMINA]]
+    },
+    "recover-stamina": {
+      label: "Активное умение", item: "Перевести дух",
+      text: "Даёт противнику сделать ход.",
+      rows: [["Восстановление сил", `До ${REST_STAMINA}`]]
+    },
+    flare: {
+      label: "Активное умение", item: "Вспышка фонаря",
+      text: "Срывает подготовленный удар противника.",
+      rows: [["Базовый урон", FLARE_DAMAGE], ["Расход сил", FLARE_STAMINA]]
+    }
+  };
+}
+
+function renderHeroSkills() {
+  const skills = describeHeroSkills();
+  const groups = [
+    { label: "Пассивные умения", slots: ["second-strike", "empty-passive"] },
+    { label: "Активные умения", slots: ["strike", "recover-stamina", "flare"] }
+  ];
+  return `<div class="hero-skills" role="group" aria-label="Умения героя">
+    ${groups.map(({ label, slots }) => `<section class="hero-skill-group" aria-label="${label}">
+      <h3>${label}</h3>
+      <div class="hero-skill-list">
+        ${slots.map(id => {
+          const { item, empty } = skills[id];
+          return `<button type="button" class="hero-card hero-skill${empty ? " empty" : ""}" data-slot="${id}"
+            aria-label="${item}" title="${item}" aria-pressed="${id === selectedHeroSlot}" aria-controls="details-body">
+            <img src="assets/hero/skills/${id}.webp" alt="" width="128" height="128">
+          </button>`;
+        }).join("")}
+      </div>
+    </section>`).join("")}
+  </div>`;
+}
+
 function renderHero() {
   const stats = [
     { id: "health", label: "Здоровье", value: state.health, max: MAX_HEALTH, icon: "assets/resources/health.png" },
@@ -959,11 +1011,11 @@ function renderHero() {
       <div class="hero-figure">
         <img class="hero-portrait" src="assets/hero-traveler.png" alt="Путник в походном плаще" width="1024" height="1536">
       </div>
-      ${Object.entries(describeHeroSlots()).map(([slot, { label, item, icon }]) => `
+      ${Object.entries(describeHeroSlots()).map(([slot, { label, item, shortItem, icon }]) => `
         <button class="hero-card hero-slot${item ? "" : " empty"}" type="button" data-slot="${slot}"
           aria-pressed="${slot === selectedHeroSlot}" aria-controls="details-body">
           <img class="hero-slot-art" src="assets/hero/${icon}.webp" alt="" width="192" height="192">
-          <span class="hero-slot-label"><span>${label}</span><strong>${item ?? "Пусто"}</strong></span>
+          <span class="hero-slot-label"><span>${label}</span><strong>${shortItem ?? item ?? "Пусто"}</strong></span>
         </button>`).join("")}
     </div>
     <div class="hero-stats" role="group" aria-label="Характеристики героя">
@@ -974,25 +1026,26 @@ function renderHero() {
         ${max === undefined ? "" : `<span class="stat-meter" style="--fill:${value / max * 100}%" aria-hidden="true"></span>`}
       </div>`).join("")}
     </div>
+    ${renderHeroSkills()}
   </div>`;
 }
 
 function renderHeroDetails() {
-  const slot = describeHeroSlots()[selectedHeroSlot];
+  const slot = describeHeroSlots()[selectedHeroSlot] ?? describeHeroSkills()[selectedHeroSlot];
   const footer = state.view === "camp"
     ? `<div class="camp-footer">${button("На карту", "worldMap", { primary: true })}</div>` : "";
-  if (!slot) return `<p class="description">Выберите слот экипировки.</p>${footer}`;
+  if (!slot) return `<p class="description">Выберите слот экипировки или умение.</p>${footer}`;
   const canEquipAmulet = selectedHeroSlot === "amulet" && state.view === "camp" && state.amulet === "stored";
   const options = selectedHeroSlot === "tool" ? renderEquipmentOptions() : "";
   const title = slot.item ?? (canEquipAmulet ? AMULET_NAME : "Пусто");
-  const text = options && state.view === "camp" ? "" : slot.text ?? "В этом слоте нет экипированного предмета.";
+  const text = options && state.view === "camp" ? "" : slot.text ?? (slot.rows ? "" : "В этом слоте нет экипированного предмета.");
   return `<section aria-labelledby="hero-slot-title">
     <header class="details-heading">
       <div class="kicker">${slot.label}</div>
       <div class="details-title"><h3 id="hero-slot-title">${title}</h3></div>
     </header>
-    ${slot.rows ? `<ul class="status-list">${slot.rows.map(statusRow).join("")}</ul>`
-      : text && `<p class="description">${text}</p>`}
+    ${text ? `<p class="description">${text}</p>` : ""}
+    ${slot.rows ? `<ul class="status-list">${slot.rows.map(statusRow).join("")}</ul>` : ""}
     ${options ? `<div class="hero-equipment-options">${options}</div>` : ""}
     ${canEquipAmulet ? `<div class="hero-equipment-options">${button("Экипировать", "equipAmulet", { primary: true })}</div>` : ""}
   </section>${footer}`;
