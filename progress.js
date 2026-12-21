@@ -52,6 +52,8 @@ function restoreGame(snapshot) {
       (!Number.isInteger(snapshot.stamina) || snapshot.stamina < 0 || snapshot.stamina > MAX_STAMINA)) return null;
   if (!Array.isArray(snapshot.resolved)) return null;
   if (snapshot.equipment != null && !Object.hasOwn(EQUIPMENT, snapshot.equipment)) return null;
+  if (snapshot.amulet != null && !["carried", "stored", "equipped"].includes(snapshot.amulet)) return null;
+  if (snapshot.amulet === "carried" && map !== regions.quarry) return null;
   if (snapshot.crateLocation != null && (map !== regions.forest ||
       (snapshot.crateLocation !== "carried" && !Object.hasOwn(map.points, snapshot.crateLocation)))) return null;
 
@@ -70,17 +72,18 @@ function restoreGame(snapshot) {
   game.lastResult = typeof savedResult === "string" ? savedResult : "";
   if (game.battle == null) return game;
 
-  const { health, intent, crossing, from } = game.battle;
+  const { health, intent, crossing, from, swordStrikes = 0 } = game.battle;
   if (game.view !== "region" || !Object.hasOwn(ENEMY_INTENTS, intent) ||
-      !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH) return null;
+      !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH ||
+      !Number.isSafeInteger(swordStrikes) || swordStrikes < 0) return null;
   if (crossing) {
     if (map !== regions.forest || game.point !== "resource" || crossing !== map.exit ||
         game.crateLocation !== "carried") return null;
-    game.battle = { name: "Патруль у моста", health, intent, crossing };
+    game.battle = { name: "Патруль у моста", health, intent, crossing, swordStrikes };
   } else {
     const enemy = map.points[game.point].enemy;
     if (!enemy || !Object.hasOwn(map.points, from)) return null;
-    game.battle = { name: enemy, health, intent, from };
+    game.battle = { name: enemy, health, intent, from, swordStrikes };
   }
   return game;
 }

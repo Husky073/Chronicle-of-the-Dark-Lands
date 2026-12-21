@@ -23,6 +23,8 @@ const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
 const UPGRADED_LIGHT = 7;
 const OIL_LIGHT = 2;
+const AMULET_NAME = "Амулет второго удара";
+const AMULET_SKILL = "В каждом бою второй удар мечом наносит двойной урон. Вспышка и отдых в счёт не идут.";
 const EQUIPMENT = {
   hook: { name: "Крюк", detail: "Короткий спуск из штольни за 1 свет" },
   oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
@@ -71,7 +73,7 @@ const regions = {
       entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт обратно в лагерь." },
       fork: { name: "Каменный мост", x: 43, y: 53, icon: "◇", text: "За мостом тропы расходятся к отвалу и нижнему складу." },
       resource: { name: "Отвал", x: 75, y: 43, icon: "◆", text: "Здесь можно собрать две детали за один свет. Дальше по тропе расположена нижняя штольня.", metal: 2 },
-      fight: { name: "Нижний склад", x: 73, y: 74, icon: "⚔", text: "Бродячий страж преграждает путь к трём деталям.", enemy: "Бродячий страж", openingIntent: "guard" },
+      fight: { name: "Нижний склад", x: 73, y: 74, icon: "⚔", text: "Бродячий страж охраняет склад.", enemy: "Бродячий страж", openingIntent: "guard", amulet: true },
       shaft: { name: "Нижняя штольня", x: 58, y: 20, icon: "✦", text: "В штольне можно собрать две детали за один свет.", metal: 2, rope: true }
     },
     paths: [
@@ -124,6 +126,7 @@ function freshRun(message = "") {
     recovered: false,
     carriedRope: false,
     storedRope: false,
+    amulet: null,
     hookCrafted: false,
     equipment: null,
     oilUsed: false,
@@ -171,6 +174,7 @@ function expeditionLoot() {
   const loot = [];
   if (state.cargo) loot.push(`${state.cargo} металла`);
   if (state.carriedRope) loot.push("трос");
+  if (state.amulet === "carried") loot.push(AMULET_NAME);
   if (carryingCrate()) loot.push(`ящик (${CRATE_METAL} металла)`);
   return loot.join(" и ");
 }
@@ -231,6 +235,7 @@ function enterCamp(message) {
   state.cargo = 0;
   state.crateLocation = null;
   state.carriedRope = false;
+  if (state.amulet === "carried") state.amulet = null;
   state.explored.clear();
   state.resolved.clear();
   log(message);
@@ -241,10 +246,12 @@ function finishExpedition() {
   const loot = expeditionLoot();
   const metal = carriedMetal();
   const deliveredCrate = carryingCrate();
+  const deliveredAmulet = state.amulet === "carried";
   const firstCrate = deliveredCrate && !state.crateDelivered;
   state.metal += metal;
   if (metal > 0) state.recovered = true;
   if (state.carriedRope) state.storedRope = true;
+  if (deliveredAmulet) state.amulet = "stored";
   if (firstCrate) state.crateDelivered = true;
   let message = loot
     ? `Добыча доставлена в лагерь — ${loot}.`
@@ -254,6 +261,7 @@ function finishExpedition() {
     message = `Ящик доставлен. На склад добавлено ${amount}.`;
   }
   if (firstCrate) message += " На карте Сумеречного леса отмечен патруль у моста.";
+  if (deliveredAmulet) message += " Экипируйте находку в слоте «Амулет» на вкладке «Герой».";
   enterCamp(message);
 }
 
@@ -271,7 +279,7 @@ function moveTo(to, previousResult = "") {
   const edge = links(state.point, map).find(path => path.to === to);
   if (!edge || state.light < edge.light || routeBlocked(edge.kind)) return;
   if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
-    state.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to };
+    state.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to, swordStrikes: 0 };
     log("Патруль преградил обратный путь с ящиком. Свет за переход спишется после боя.");
     return;
   }
@@ -322,6 +330,13 @@ function collect() {
     log(`Найден металл +${point.metal}. Добычу нужно донести до лагеря.`);
   }
   state.resolved.add(state.point);
+}
+
+function takeAmulet() {
+  const point = currentMap()?.points[state.point];
+  if (!point?.amulet || !state.resolved.has(state.point) || state.amulet || state.battle) return;
+  state.amulet = "carried";
+  log(`Найден ${AMULET_NAME.toLowerCase()}. Донесите его до лагеря.`);
 }
 
 function takeCrate() {
@@ -397,13 +412,19 @@ function startFight() {
     name: point.enemy,
     health: ENEMY_HEALTH,
     from: state.previousPoint,
-    intent: point.openingIntent
+    intent: point.openingIntent,
+    swordStrikes: 0
   };
   log(`${point.enemy} вступает в бой.`);
 }
 
-function damageToEnemy(baseDamage) {
-  return state.battle.intent === "guard" ? baseDamage - GUARD_REDUCTION : baseDamage;
+function isAmuletStrike() {
+  return state.amulet === "equipped" && state.battle.swordStrikes === 1;
+}
+
+function damageToEnemy(baseDamage, doubled = false) {
+  const damage = state.battle.intent === "guard" ? baseDamage - GUARD_REDUCTION : baseDamage;
+  return doubled ? damage * 2 : damage;
 }
 
 function fightTurn(action) {
@@ -423,26 +444,29 @@ function fightTurn(action) {
     const cost = flare ? FLARE_STAMINA : STRIKE_STAMINA;
     if (state.stamina < cost) return;
     state.stamina -= cost;
-    const damage = damageToEnemy(flare ? FLARE_DAMAGE : STRIKE_DAMAGE);
+    const amplified = !flare && isAmuletStrike();
+    const damage = damageToEnemy(flare ? FLARE_DAMAGE : STRIKE_DAMAGE, amplified);
+    if (!flare) battle.swordStrikes += 1;
+    const amuletResult = amplified ? `Амулет удвоил урон до ${damage}. ` : "";
     battle.health = Math.max(0, battle.health - damage);
     if (battle.health === 0) {
       state.battle = null;
       if (battle.crossing) {
         state.resolved.add(BRIDGE_PATROL);
         state.selected = battle.crossing;
-        const result = "Патруль побеждён. Переход через мост свободен.";
-        log(result);
-        moveTo(battle.crossing, result + " ");
+        const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
+        log(crossingResult);
+        moveTo(battle.crossing, crossingResult + " ");
         if (state.point !== battle.crossing) state.selected = state.point;
         return;
       }
       state.cargo += 3;
       state.resolved.add(state.point);
       state.selected = state.point;
-      log("Бой выигран. Получено 3 металла.");
+      log(`${amuletResult}Бой выигран. Получено 3 металла.`);
       return;
     }
-    result = `Урон противнику — ${damage}.`;
+    result = amplified ? amuletResult.trimEnd() : `Урон противнику — ${damage}.`;
   }
 
   if (guarding) {
@@ -501,6 +525,12 @@ function equip(item) {
   state.equipment = item;
 }
 
+function equipAmulet() {
+  if (state.view !== "camp" || state.amulet !== "stored") return;
+  state.amulet = "equipped";
+  log(`Экипирован ${AMULET_NAME.toLowerCase()}.`);
+}
+
 function canUseOil() {
   return state.view === "region" && state.equipment === "oil" && !state.oilUsed && state.light < state.maxLight;
 }
@@ -525,6 +555,7 @@ const actions = {
   explore: explorePoint,
   clear: clearRubble,
   collect,
+  takeAmulet,
   takeCrate,
   leaveCrate,
   fight: startFight,
@@ -550,6 +581,7 @@ const actions = {
   bridge: restoreBridge,
   craft: craftHook,
   equip,
+  equipAmulet,
   oil: useOil
 };
 
@@ -589,6 +621,7 @@ function describeMap() {
   const buttons = [];
   const rows = [];
   const rope = hasRopeAt(point);
+  const amulet = point.amulet && resolved && !state.amulet;
   const crate = state.crateLocation === state.selected;
   let text = rope ? "Возьмите трос за один свет и принесите его в лагерь для сборки крюка." : point.text;
   if (crate) text = `В ящике ${CRATE_METAL} металла. Пока вы его несёте, каждый переход стоит на ${CRATE_TRAVEL_LIGHT} свет больше.`;
@@ -633,6 +666,10 @@ function describeMap() {
       detail: cost ? "Свет −1" : "Металл +1", primary: !crate, disabled: state.light < cost
     }));
   }
+  if (current && amulet) {
+    text = "В тайнике стража лежит амулет. Его можно экипировать в лагере.";
+    buttons.push(button("Забрать амулет", "takeAmulet", { primary: true }));
+  }
   if (current && explored && point.enemy && !resolved) {
     buttons.push(button("Начать бой", "fight", { detail: "Металл +3", primary: !crate }));
   }
@@ -665,7 +702,7 @@ function describeMap() {
   const canLeave = state.view === "region" && state.point === map.exit;
   if (canLeave) buttons.push(button("Вернуться в лагерь", "return", { primary: current && explored && !crate, detail: expeditionLoot() }));
 
-  if (current && explored && resolved && !crate) text = "Здесь всё собрано. Выберите следующий переход.";
+  if (current && explored && resolved && !crate && !amulet) text = "Здесь всё собрано. Выберите следующий переход.";
   if (!current) {
     if (!edge) text += " Сначала подойдите к соседней точке.";
     buttons.push(button("К текущей точке", "select", { value: state.point }));
@@ -698,7 +735,8 @@ function describeCamp() {
       rows: [
         ["Металл на складе", state.metal],
         ["Трос для крюка", state.storedRope ? "1" : state.hookCrafted ? "Использован" : "Нет"],
-        ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""]
+        ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""],
+        ...(state.amulet ? [[AMULET_NAME, state.amulet === "equipped" ? "Экипирован" : "В кладовой", "good"]] : [])
       ],
       buttons: [renderEquipmentOptions()]
     };
@@ -809,6 +847,7 @@ function describeLocationMap() {
   const region = regions[state.selected];
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
+    if (!state.amulet) rows.push(["Артефакт", "Нижний склад"]);
     if (hookEquipped()) rows.push(["Спуск из штольни", "Открыт", "good"]);
     else if (state.hookCrafted) rows.push(["Спуск из штольни", "Нужен крюк"]);
     else rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
@@ -834,7 +873,9 @@ function describeBattle() {
   const retreat = links(state.point).find(edge => edge.to === state.battle.from);
   const patrol = Boolean(state.battle.crossing);
   const guarding = state.battle.intent === "guard";
-  const strike = damageToEnemy(STRIKE_DAMAGE);
+  const amplified = isAmuletStrike();
+  const strike = damageToEnemy(STRIKE_DAMAGE, amplified);
+  const amuletStatus = amplified ? "Следующий удар мечом ×2" : state.battle.swordStrikes === 0 ? "Сработает на втором ударе" : "Уже сработал в этом бою";
   const flare = damageToEnemy(FLARE_DAMAGE);
   return {
     label: "Пошаговый бой",
@@ -844,10 +885,11 @@ function describeBattle() {
       : "Если противник выживет, он ударит в ответ. Вспышка фонаря сорвёт атаку.",
     rows: [
       ["Запас сил", `${state.stamina} / ${MAX_STAMINA}`],
+      ...(state.amulet === "equipped" ? [["Амулет", amuletStatus, amplified ? "good" : ""]] : []),
       ["До выхода", lightAmount(route.light), state.light < route.light ? "danger" : ""]
     ],
     buttons: [
-      button("Ударить", "strike", {
+      button(amplified ? "Ударить с амулетом" : "Ударить", "strike", {
         detail: `Урон ${strike} · Силы −${STRIKE_STAMINA}`, primary: true, disabled: state.stamina < STRIKE_STAMINA
       }),
       button("Ослепить фонарём", "flare", {
@@ -876,7 +918,11 @@ function describeHeroSlots() {
   const tool = EQUIPMENT[state.equipment];
   return {
     head: { label: "Голова", icon: "hood" },
-    amulet: { label: "Амулет", icon: "amulet" },
+    amulet: {
+      label: "Амулет", icon: "amulet", item: state.amulet === "equipped" ? AMULET_NAME : undefined,
+      text: state.amulet === "carried" ? "Донесите амулет до лагеря, чтобы экипировать его."
+        : state.amulet ? AMULET_SKILL : "Артефакт можно найти на Нижнем складе Седого карьера."
+    },
     armor: { label: "Броня", icon: "armor" },
     light: {
       label: "Фонарь", item: hasLens() ? "С линзой" : "Обычный", icon: "lantern",
@@ -927,16 +973,19 @@ function renderHeroDetails() {
   const footer = state.view === "camp"
     ? `<div class="camp-footer">${button("На карту", "worldMap", { primary: true })}</div>` : "";
   if (!slot) return `<p class="description">Выберите слот экипировки.</p>${footer}`;
+  const canEquipAmulet = selectedHeroSlot === "amulet" && state.view === "camp" && state.amulet === "stored";
   const options = selectedHeroSlot === "tool" ? renderEquipmentOptions() : "";
+  const title = slot.item ?? (canEquipAmulet ? AMULET_NAME : "Пусто");
   const text = options && state.view === "camp" ? "" : slot.text ?? "В этом слоте нет экипированного предмета.";
   return `<section aria-labelledby="hero-slot-title">
     <header class="details-heading">
       <div class="kicker">${slot.label}</div>
-      <div class="details-title"><h3 id="hero-slot-title">${slot.item ?? "Пусто"}</h3></div>
+      <div class="details-title"><h3 id="hero-slot-title">${title}</h3></div>
     </header>
     ${slot.rows ? `<ul class="status-list">${slot.rows.map(statusRow).join("")}</ul>`
       : text && `<p class="description">${text}</p>`}
     ${options ? `<div class="hero-equipment-options">${options}</div>` : ""}
+    ${canEquipAmulet ? `<div class="hero-equipment-options">${button("Экипировать", "equipAmulet", { primary: true })}</div>` : ""}
   </section>${footer}`;
 }
 
@@ -1478,7 +1527,8 @@ function performAction(action, value) {
   } else if (Object.hasOwn(actions, action)) {
     actions[action](value);
     saveProgress(true);
-    render(action === "equip" ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
+    const changingEquipment = action === "equip" || action === "equipAmulet";
+    render(changingEquipment ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
   } else return false;
   return true;
 }
