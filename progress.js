@@ -8,7 +8,7 @@ const DEVELOPER_CHECKPOINTS = {
   lens: "Линза установлена",
   equipped: "Крюк и мост готовы",
   warehouse: "Дальний склад перед подъёмом ящика",
-  patrol: "Возвращение с ящиком перед патрулём"
+  patrol: "Возвращение с добычей перед патрулём"
 };
 
 const progressUI = Object.fromEntries([
@@ -27,6 +27,11 @@ function snapshotGame(source) {
     ...source,
     explored: [...source.explored],
     resolved: [...source.resolved],
+    expedition: source.expedition && {
+      ...source.expedition,
+      events: { ...source.expedition.events },
+      visited: [...source.expedition.visited]
+    },
     battle: source.battle && { ...source.battle }
   };
 }
@@ -70,18 +75,38 @@ function restoreGame(snapshot) {
   if (!hasVisitedPoints && map && !game.battle) game.selected = game.point;
   const savedResult = snapshot.lastResult ?? (Array.isArray(snapshot.journal) ? snapshot.journal[0] : "");
   game.lastResult = typeof savedResult === "string" ? savedResult : "";
+
+  if (game.view === "region") {
+    if (game.expedition == null) {
+      if (game.crateLocation === "warehouse" && !crateQuestActive(game)) game.crateLocation = null;
+      game.expedition = createExpedition(game, true);
+    } else {
+      const { events, visited, seenEvent, returnChecked, guards } = game.expedition;
+      if (!events || typeof events !== "object" || Array.isArray(events) ||
+          !Object.entries(events).every(([point, id]) => Object.hasOwn(map.points, point) && Object.hasOwn(EXPEDITION_EVENTS, id)) ||
+          !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => Object.hasOwn(map.points, point)) ||
+          typeof seenEvent !== "boolean" || typeof returnChecked !== "boolean" ||
+          ![null, "approaching", "noticed"].includes(guards) || (guards && (!returnChecked || game.battle))) return null;
+      game.expedition = { events: { ...events }, visited: [...new Set(visited)], seenEvent, returnChecked, guards };
+    }
+  } else {
+    game.expedition = null;
+  }
   if (game.battle == null) return game;
 
-  const { health, intent, crossing, from, swordStrikes = 0 } = game.battle;
+  const { health, intent, crossing, from, roadGuards, swordStrikes = 0 } = game.battle;
   if (game.view !== "region" || !Object.hasOwn(ENEMY_INTENTS, intent) ||
       !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH ||
       !Number.isSafeInteger(swordStrikes) || swordStrikes < 0) return null;
-  if (crossing) {
+  if (roadGuards === true) {
+    if (crossing || !game.expedition.returnChecked) return null;
+    game.battle = { name: ROAD_GUARDS, health, intent, swordStrikes, roadGuards: true };
+  } else if (crossing) {
     if (map !== regions.forest || game.point !== "resource" || crossing !== map.exit ||
-        game.crateLocation !== "carried") return null;
+        (game.crateLocation !== "carried" && game.cargo <= 0)) return null;
     game.battle = { name: "Патруль у моста", health, intent, crossing, swordStrikes };
   } else {
-    const enemy = map.points[game.point].enemy;
+    const enemy = eventAt(game, game.point)?.enemy;
     if (!enemy || !Object.hasOwn(map.points, from)) return null;
     game.battle = { name: enemy, health, intent, from, swordStrikes };
   }
@@ -149,9 +174,11 @@ function makeDeveloperCheckpoint(key) {
   };
   const patrol = {
     ...equipped, view: "region", point: "resource", selected: "resource",
-    previousPoint: "warehouse", crateLocation: "carried", crateDelivered: true, light: 2
+    previousPoint: "warehouse", cargo: 4, crateDelivered: true, light: 2
   };
 
+  warehouse.expedition = createExpedition(warehouse, true);
+  patrol.expedition = createExpedition(patrol, true);
   const checkpoints = { camp, lens, equipped, warehouse, patrol };
   return checkpoints[key];
 }

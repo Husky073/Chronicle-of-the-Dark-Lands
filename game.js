@@ -18,6 +18,10 @@ const ENEMY_INTENTS = {
 const UPGRADE_COST = 2;
 const BRIDGE_COST = 4;
 const BRIDGE_PATROL = "bridgePatrol";
+const RETURN_ENCOUNTER_CHANCE = 0.5;
+const GUARD_BRIBE = 2;
+const GUARD_DETOUR_LIGHT = 1;
+const ROAD_GUARDS = "Дорожные стражники";
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
@@ -51,13 +55,13 @@ const prologue = {
 const regions = {
   forest: {
     title: "Сумеречный лес", x: 30, y: 46, icon: "forest",
-    text: "На просеке можно собрать металл. У сторожки добычи больше, но её охраняет лесной зверь.",
+    text: "В лесу можно найти металл или наткнуться на зверя. Исследуйте точки, чтобы узнать, что там ждёт.",
     start: "entry", exit: "entry",
     points: {
       entry: { name: "Опушка", x: 15, y: 67, icon: "⌂", text: "Здесь можно покинуть регион и донести находки до лагеря." },
-      fork: { name: "Перекрёсток", x: 39, y: 49, icon: "◇", text: "Северная тропа ведёт к сторожке, южная — к обломкам на просеке." },
-      resource: { name: "Просека", x: 76, y: 71, icon: "◆", text: "Среди обломков есть две детали. За Просекой тропа ведёт к Дальнему складу.", metal: 2 },
-      fight: { name: "Сторожка", x: 73, y: 29, icon: "⚔", text: "Лесной зверь перекрыл вход. За ним можно найти три детали.", enemy: "Лесной зверь", openingIntent: "attack" },
+      fork: { name: "Перекрёсток", x: 39, y: 49, icon: "◇", text: "Отсюда можно выйти к сторожке или на Просеку." },
+      resource: { name: "Просека", x: 76, y: 71, icon: "◇", text: "За Просекой тропа ведёт к Дальнему складу." },
+      fight: { name: "Сторожка", x: 73, y: 29, icon: "◇", text: "Старая сторожка стоит у северной тропы." },
       warehouse: { name: "Дальний склад", x: 88, y: 50, icon: "⌂", text: "Путь от склада к выходу лежит через Просеку." }
     },
     paths: [
@@ -67,20 +71,28 @@ const regions = {
   },
   quarry: {
     title: "Седой карьер", x: 76, y: 60, icon: "quarry",
-    text: "На отвале лежат обломки инструментов. Бродячий страж охраняет склад под обрывом.",
+    text: "В карьере можно найти металл, а на тропах попадается бродячий страж. Исследуйте точки, чтобы узнать, что там ждёт.",
     start: "entry", exit: "entry",
     points: {
       entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт обратно в лагерь." },
       fork: { name: "Каменный мост", x: 43, y: 53, icon: "◇", text: "За мостом тропы расходятся к отвалу и нижнему складу." },
-      resource: { name: "Отвал", x: 75, y: 43, icon: "◆", text: "Здесь можно собрать две детали за один свет. Дальше по тропе расположена нижняя штольня.", metal: 2 },
-      fight: { name: "Нижний склад", x: 73, y: 74, icon: "⚔", text: "Бродячий страж охраняет склад.", enemy: "Бродячий страж", openingIntent: "guard", amulet: true },
-      shaft: { name: "Нижняя штольня", x: 58, y: 20, icon: "✦", text: "В штольне можно собрать две детали за один свет.", metal: 2, rope: true }
+      resource: { name: "Отвал", x: 75, y: 43, icon: "◇", text: "За отвалом тропа ведёт в Нижнюю штольню." },
+      fight: { name: "Нижний склад", x: 73, y: 74, icon: "◇", text: "Склад устроен под обрывом." },
+      shaft: { name: "Нижняя штольня", x: 58, y: 20, icon: "◇", text: "Из штольни виден короткий спуск к выходу." }
     },
     paths: [
       ["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1],
       ["resource", "fight", 1], ["resource", "shaft", 1], ["shaft", "entry", 1, "descent"]
     ]
   }
+};
+
+const EXPEDITION_EVENTS = {
+  metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
+  forestEnemy: { enemy: "Лесной зверь", openingIntent: "attack", text: "Лесной зверь преграждает путь. Его можно обойти или вступить в бой." },
+  quarryEnemy: { enemy: "Бродячий страж", openingIntent: "guard", text: "Бродячий страж заметил вас. Можно вступить в бой или продолжить путь." },
+  rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до лагеря." },
+  amulet: { enemy: "Бродячий страж", openingIntent: "guard", amulet: true, text: "Бродячий страж охраняет тайник с амулетом." }
 };
 
 const blackwood = { name: "Чернолесье", x: 54, y: 46, available: true };
@@ -133,6 +145,7 @@ function freshRun(message = "") {
     oilUsed: false,
     bridgeRestored: false,
     crateDelivered: false,
+    expedition: null,
     explored: new Set(),
     resolved: new Set(),
     battle: null,
@@ -159,8 +172,70 @@ function hookEquipped() {
   return state.equipment === "hook";
 }
 
-function hasRopeAt(point) {
-  return point?.rope && !state.hookCrafted && !state.storedRope;
+function ropeQuestActive(game) {
+  return game.maxLight === UPGRADED_LIGHT && !game.hookCrafted && !game.storedRope && !game.carriedRope;
+}
+
+function crateQuestActive(game) {
+  return game.bridgeRestored && !game.crateDelivered;
+}
+
+function eventAt(game, point) {
+  if (game.view === "prologue") return prologue.points[point];
+  const event = game.expedition?.events[point];
+  return Object.hasOwn(EXPEDITION_EVENTS, event) ? EXPEDITION_EVENTS[event] : undefined;
+}
+
+function createExpedition(game, legacy = false) {
+  const map = regions[game.region];
+  const enemy = game.region === "forest" ? "forestEnemy" : "quarryEnemy";
+  const events = {};
+  if (game.region === "quarry") {
+    if (ropeQuestActive(game)) events.shaft = "rope";
+    if (!game.amulet) events.fight = "amulet";
+  }
+  if (legacy) {
+    events.resource = "metal";
+    events.fight ??= enemy;
+    if (game.region === "quarry" && !events.shaft && game.explored.has("shaft") && !game.resolved.has("shaft")) {
+      events.shaft = "metal";
+    }
+  } else {
+    const available = Object.keys(map.points).filter(point =>
+      point !== map.exit && point !== game.crateLocation && !Object.hasOwn(events, point)
+    );
+    for (const event of ["metal", enemy]) {
+      const [point] = available.splice(Math.floor(Math.random() * available.length), 1);
+      if (point) events[point] = event;
+    }
+  }
+  const visited = [...new Set([map.start, ...game.explored, game.previousPoint, game.point])]
+    .filter(point => Object.hasOwn(map.points, point));
+  const seenEvent = legacy && (Boolean(game.battle) || game.cargo > 0 || game.carriedRope ||
+    game.amulet === "carried" || game.crateLocation === "carried" ||
+    [...game.explored].some(point => Object.hasOwn(events, point) || point === game.crateLocation));
+  return { events, visited, seenEvent, returnChecked: false, guards: null };
+}
+
+function guardsBlocking() {
+  return Boolean(state.expedition?.guards);
+}
+
+function checkReturnEncounter(point, map) {
+  const trip = state.expedition;
+  if (!trip) return false;
+  if (!trip.visited.includes(point)) {
+    trip.visited.push(point);
+    return false;
+  }
+  if (trip.seenEvent || trip.returnChecked) return false;
+  const skipped = trip.visited.filter(id => id !== map.start && !state.explored.has(id)).length;
+  if (skipped < 2) return false;
+  trip.returnChecked = true;
+  if (Math.random() >= RETURN_ENCOUNTER_CHANCE) return false;
+  trip.guards = "approaching";
+  log("На обратном пути вы замечаете стражников. Они идут в вашу сторону.");
+  return true;
 }
 
 function carryingCrate() {
@@ -185,7 +260,7 @@ function bridgePatrolWaiting() {
 }
 
 function isLoadedBridgeReturn(edge) {
-  return edge.kind === "bridge" && state.point === "resource" && edge.to === "entry" && carryingCrate();
+  return edge.kind === "bridge" && state.point === "resource" && edge.to === "entry" && carriedMetal() > 0;
 }
 
 function transitionCost(light, loaded = carryingCrate()) {
@@ -236,6 +311,7 @@ function enterCamp(message) {
   state.cargo = 0;
   state.crateLocation = null;
   state.carriedRope = false;
+  state.expedition = null;
   if (state.amulet === "carried") state.amulet = null;
   state.explored.clear();
   state.resolved.clear();
@@ -243,7 +319,7 @@ function enterCamp(message) {
 }
 
 function finishExpedition() {
-  if (state.view !== "region" || state.point !== currentMap().exit || state.battle) return;
+  if (state.view !== "region" || state.point !== currentMap().exit || state.battle || guardsBlocking()) return;
   const loot = expeditionLoot();
   const metal = carriedMetal();
   const deliveredCrate = carryingCrate();
@@ -276,12 +352,13 @@ function failTrip(reason) {
 
 function moveTo(to, previousResult = "") {
   const map = currentMap();
-  if (!map || state.battle) return;
+  if (!map || state.battle || guardsBlocking()) return;
   const edge = links(state.point, map).find(path => path.to === to);
   if (!edge || state.light < edge.light || routeBlocked(edge.kind)) return;
   if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
     state.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to, swordStrikes: 0 };
-    log("Патруль преградил обратный путь с ящиком. Свет за переход спишется после боя.");
+    state.expedition.seenEvent = true;
+    log("Патруль преградил обратный путь с добычей. Свет за переход спишется после боя.");
     return;
   }
 
@@ -298,6 +375,7 @@ function moveTo(to, previousResult = "") {
     failTrip("Фонарь погас вдали от выхода.");
     return;
   }
+  if (checkReturnEncounter(to, map)) return;
   let arrival = `Вы прибыли в точку «${map.points[to].name}».`;
   if (edge.kind === "descent") arrival = "Вы спустились с крюком к выходу.";
   if (edge.kind === "bridge") arrival = `Вы перешли мост к точке «${map.points[to].name}».`;
@@ -306,15 +384,22 @@ function moveTo(to, previousResult = "") {
 
 function explorePoint() {
   const map = currentMap();
-  if (!map || state.battle || state.selected !== state.point || state.explored.has(state.point)) return;
+  if (!map || state.battle || guardsBlocking() || state.selected !== state.point || state.explored.has(state.point)) return;
   state.explored.add(state.point);
-  log(`Вы осмотрели точку «${map.points[state.point].name}».`);
+  if (state.expedition) {
+    const event = eventAt(state, state.point);
+    const crate = state.crateLocation === state.point;
+    if (event || crate) state.expedition.seenEvent = true;
+    log(crate ? "Вы нашли квестовый ящик." : event?.text ?? "Вы осмотрели точку. Здесь ничего не произошло.");
+  } else {
+    log(`Вы осмотрели точку «${map.points[state.point].name}».`);
+  }
 }
 
 function collect() {
-  const map = currentMap();
-  const point = map?.points[state.point];
-  if (!point?.metal || !state.explored.has(state.point) || state.resolved.has(state.point) || state.battle) return;
+  const event = eventAt(state, state.point);
+  if ((!event?.metal && !event?.rope) || !state.explored.has(state.point) || state.resolved.has(state.point) ||
+      state.battle || guardsBlocking()) return;
   const cost = state.view === "region" ? 1 : 0;
   if (state.light < cost) return;
 
@@ -323,25 +408,24 @@ function collect() {
     failTrip("Фонарь погас во время сбора.");
     return;
   }
-  if (hasRopeAt(point)) {
+  if (event.rope) {
     state.carriedRope = true;
     log("Трос собран. Донесите его до лагеря, чтобы сделать крюк.");
   } else {
-    state.cargo += point.metal;
-    log(`Найден металл +${point.metal}. Добычу нужно донести до лагеря.`);
+    state.cargo += event.metal;
+    log(`Найден металл +${event.metal}. Добычу нужно донести до лагеря.`);
   }
   state.resolved.add(state.point);
 }
 
 function takeAmulet() {
-  const point = currentMap()?.points[state.point];
-  if (!point?.amulet || !state.resolved.has(state.point) || state.amulet || state.battle) return;
+  if (!eventAt(state, state.point)?.amulet || !state.resolved.has(state.point) || state.amulet || state.battle || guardsBlocking()) return;
   state.amulet = "carried";
   log(`Найден ${AMULET_NAME.toLowerCase()}. Донесите его до лагеря.`);
 }
 
 function takeCrate() {
-  if (state.view !== "region" || state.battle || !state.explored.has(state.point) ||
+  if (state.view !== "region" || state.battle || guardsBlocking() || !state.explored.has(state.point) ||
       state.crateLocation !== state.point || state.light < CRATE_PICKUP_LIGHT) return;
   state.light -= CRATE_PICKUP_LIGHT;
   if (!state.light && state.point !== currentMap().exit) {
@@ -356,9 +440,9 @@ function leaveCrate() {
   if (state.view !== "region" || !carryingCrate()) return;
   state.crateLocation = state.point;
   const patrol = state.battle?.crossing;
-  if (patrol) state.battle = null;
+  if (patrol && !state.cargo) state.battle = null;
   const message = `Ящик оставлен в точке «${currentMap().points[state.point].name}».`;
-  log(patrol ? `${message} Патруль прекратил бой.` : message);
+  log(patrol && !state.battle ? `${message} Патруль прекратил бой.` : message);
   if (!state.battle) state.selected = state.point;
 }
 
@@ -407,24 +491,25 @@ function startExpedition() {
   state.region = state.selected;
   state.view = "region";
   state.oilUsed = false;
-  state.crateLocation = state.region === "forest" ? "warehouse" : null;
+  state.crateLocation = state.region === "forest" && crateQuestActive(state) ? "warehouse" : null;
   state.point = currentMap().start;
   state.selected = state.point;
   state.previousPoint = null;
+  state.expedition = createExpedition(state);
   log(`Началась вылазка в регион «${currentMap().title}».`);
 }
 
 function startFight() {
-  const point = currentMap()?.points[state.point];
-  if (!point?.enemy || state.battle || !state.explored.has(state.point) || state.resolved.has(state.point)) return;
+  const event = eventAt(state, state.point);
+  if (!event?.enemy || state.battle || guardsBlocking() || !state.explored.has(state.point) || state.resolved.has(state.point)) return;
   state.battle = {
-    name: point.enemy,
+    name: event.enemy,
     health: ENEMY_HEALTH,
     from: state.previousPoint,
-    intent: point.openingIntent,
+    intent: event.openingIntent,
     swordStrikes: 0
   };
-  log(`${point.enemy} вступает в бой.`);
+  log(`${event.enemy} вступает в бой.`);
 }
 
 function isAmuletStrike() {
@@ -470,7 +555,7 @@ function fightTurn(action) {
         return;
       }
       state.cargo += 3;
-      state.resolved.add(state.point);
+      if (!battle.roadGuards) state.resolved.add(state.point);
       state.selected = state.point;
       log(`${amuletResult}Бой выигран. Получено 3 металла.`);
       return;
@@ -495,6 +580,10 @@ function fightTurn(action) {
 
 function withdraw() {
   if (!state.battle) return;
+  if (state.battle.roadGuards) {
+    detourGuards();
+    return;
+  }
   if (state.battle.crossing) {
     state.battle = null;
     state.selected = state.point;
@@ -506,6 +595,49 @@ function withdraw() {
   if (!edge || state.light < edge.light) return;
   state.battle = null;
   moveTo(back);
+}
+
+function hideFromGuards() {
+  if (state.expedition?.guards !== "approaching") return;
+  const roll = Math.random();
+  if (roll < 0.5) {
+    state.expedition.guards = null;
+    log("Вы спрятались. Стражники прошли мимо.");
+  } else if (roll < 0.65) {
+    state.expedition.guards = null;
+    log("Стражники заметили вас, но пропустили дальше.");
+  } else {
+    state.expedition.guards = "noticed";
+    log("Стражники заметили вас и преградили дорогу.");
+  }
+}
+
+function fightGuards() {
+  if (!guardsBlocking()) return;
+  state.expedition.guards = null;
+  state.battle = { name: ROAD_GUARDS, health: ENEMY_HEALTH, intent: "guard", swordStrikes: 0, roadGuards: true };
+  log("Вы вступили в бой с дорожными стражниками.");
+}
+
+function bribeGuards() {
+  if (state.expedition?.guards !== "noticed" || state.cargo + state.metal < GUARD_BRIBE) return;
+  const carried = Math.min(state.cargo, GUARD_BRIBE);
+  state.cargo -= carried;
+  state.metal -= GUARD_BRIBE - carried;
+  state.expedition.guards = null;
+  log(`Стражники пропустили вас за ${GUARD_BRIBE} металла.`);
+}
+
+function canDetourGuards() {
+  return state.light > GUARD_DETOUR_LIGHT || (state.light === GUARD_DETOUR_LIGHT && state.point === currentMap().exit);
+}
+
+function detourGuards() {
+  if ((!guardsBlocking() && !state.battle?.roadGuards) || !canDetourGuards()) return;
+  state.light -= GUARD_DETOUR_LIGHT;
+  state.expedition.guards = null;
+  state.battle = null;
+  log(`Вы обошли стражников. Свет −${GUARD_DETOUR_LIGHT}.`);
 }
 
 function applyUpgrade() {
@@ -553,7 +685,7 @@ function useOil() {
 }
 
 function select(value) {
-  if (state.battle) return;
+  if (state.battle || guardsBlocking()) return;
   const options = state.view === "location-map" ? regions : currentMap()?.points;
   if (options && Object.hasOwn(options, value)) state.selected = value;
 }
@@ -568,6 +700,10 @@ const actions = {
   takeCrate,
   leaveCrate,
   fight: startFight,
+  hideFromGuards,
+  fightGuards,
+  bribeGuards,
+  detourGuards,
   strike: () => fightTurn("strike"),
   flare: () => fightTurn("flare"),
   recoverStamina: () => fightTurn("rest"),
@@ -629,10 +765,11 @@ function describeMap() {
   const explored = state.explored.has(state.selected);
   const buttons = [];
   const rows = [];
-  const rope = hasRopeAt(point);
-  const amulet = point.amulet && resolved && !state.amulet;
-  const crate = state.crateLocation === state.selected;
-  let text = rope ? "Возьмите трос за один свет и принесите его в лагерь для сборки крюка." : point.text;
+  const event = explored ? eventAt(state, state.selected) : undefined;
+  const rope = event?.rope && !resolved;
+  const amulet = event?.amulet && resolved && !state.amulet;
+  const crate = explored && state.crateLocation === state.selected;
+  let text = !resolved && event?.text && state.lastResult !== event.text ? event.text : point.text;
   if (crate) text = `В ящике ${CRATE_METAL} металла. Пока вы его несёте, каждый переход стоит на ${CRATE_TRAVEL_LIGHT} свет больше.`;
 
   if (state.view === "region") {
@@ -648,11 +785,11 @@ function describeMap() {
         rows.push(["Подъём и путь назад", lightAmount(total), total > state.light ? "danger" : ""]);
       }
     }
-    if (point.rope) {
+    if (state.region === "quarry" && state.selected === "shaft") {
       rows.push(hookEquipped() ? ["Короткий спуск к выходу", "1 свет", "good"] : ["Короткий спуск к выходу", "Нужен крюк"]);
-      if (current && !resolved) {
+      if (current && rope) {
         const total = 1 + back.light;
-        rows.push(["Сбор и путь к выходу", `${total} света`, total > state.light ? "danger" : ""]);
+        rows.push(["Сбор и путь к выходу", lightAmount(total), total > state.light ? "danger" : ""]);
       }
     }
   } else {
@@ -669,7 +806,7 @@ function describeMap() {
       detail: `Свет −${CRATE_PICKUP_LIGHT}`, primary: true, disabled: state.light < CRATE_PICKUP_LIGHT
     }));
   }
-  if (current && explored && point.metal && !resolved) {
+  if (current && !resolved && (event?.metal || rope)) {
     const cost = state.view === "region" ? 1 : 0;
     buttons.push(button(rope ? "Взять трос" : "Собрать металл", "collect", {
       detail: cost ? "Свет −1" : "Металл +1", primary: !crate, disabled: state.light < cost
@@ -679,7 +816,7 @@ function describeMap() {
     text = "В тайнике стража лежит амулет. Его можно экипировать в лагере.";
     buttons.push(button("Забрать амулет", "takeAmulet", { primary: true }));
   }
-  if (current && explored && point.enemy && !resolved) {
+  if (current && event?.enemy && !resolved) {
     buttons.push(button("Начать бой", "fight", { detail: "Металл +3", primary: !crate }));
   }
   if (current && explored && state.view === "prologue" && state.point === "rubble" && !resolved) {
@@ -714,6 +851,7 @@ function describeMap() {
   if (current && explored && resolved && !crate && !amulet) text = "Здесь всё собрано. Выберите следующий переход.";
   if (!current) {
     if (!edge) text += " Сначала подойдите к соседней точке.";
+
     buttons.push(button("К текущей точке", "select", { value: state.point }));
   }
 
@@ -802,16 +940,13 @@ function describeQuests() {
   };
   if (!trail.done) return [trail];
 
-  const metalSites = Object.fromEntries(Object.keys(regions).map(id => [id, ["resource", "fight"].filter(point =>
-    state.view !== "region" || state.region !== id || !state.resolved.has(point)
-  )]));
   const metal = carriedMetal();
   const lensReady = state.recovered && state.metal >= UPGRADE_COST;
   const lensDelivery = metal > 0 && state.metal + metal >= UPGRADE_COST;
-  const lensTarget = lensReady || lensDelivery ? { campSection: "workshop", action: "upgrade" } : { sites: metalSites };
+  const lensTarget = lensReady || lensDelivery ? { campSection: "workshop", action: "upgrade" } : { explore: true };
   const bridgeReady = state.metal >= BRIDGE_COST;
   const bridgeDelivery = metal > 0 && state.metal + metal >= BRIDGE_COST;
-  const bridgeTarget = bridgeReady || bridgeDelivery ? { campSection: "workshop", action: "bridge" } : { sites: metalSites };
+  const bridgeTarget = bridgeReady || bridgeDelivery ? { campSection: "workshop", action: "bridge" } : { explore: true };
   const crateTarget = { sites: { forest: [state.crateLocation ?? "warehouse"] } };
   const droppedCrate = state.crateLocation !== "warehouse" && regions.forest.points[state.crateLocation];
 
@@ -859,11 +994,11 @@ function describeLocationMap() {
     if (!state.amulet) rows.push(["Артефакт", "Нижний склад"]);
     if (hookEquipped()) rows.push(["Спуск из штольни", "Открыт", "good"]);
     else if (state.hookCrafted) rows.push(["Спуск из штольни", "Нужен крюк"]);
-    else rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
+    else if (ropeQuestActive(state)) rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
   } else {
     rows.push(["Мост к Просеке", state.bridgeRestored ? "Восстановлен" : "Разрушен", state.bridgeRestored ? "good" : ""]);
-    rows.push(["Дальний склад", `Ящик · ${CRATE_METAL} металла`]);
-    if (bridgePatrolWaiting()) rows.push(["Патруль на мосту", "Перехватывает ящик на обратном пути", "danger"]);
+    if (crateQuestActive(state)) rows.push(["Дальний склад", `Квестовый ящик · ${CRATE_METAL} металла`]);
+    if (bridgePatrolWaiting()) rows.push(["Патруль на мосту", "Перехватывает добычу на обратном пути", "danger"]);
   }
   return {
     preview: state.selected,
@@ -875,6 +1010,22 @@ function describeLocationMap() {
       button("Назад в лагерь", "camp")
     ]
   };
+}
+
+function describeGuards() {
+  const noticed = state.expedition.guards === "noticed";
+  const buttons = [button("Вступить в бой", "fightGuards")];
+  if (noticed) {
+    buttons.unshift(button("Откупиться", "bribeGuards", {
+      detail: `${GUARD_BRIBE} металла из добычи или запаса`, disabled: state.cargo + state.metal < GUARD_BRIBE
+    }));
+  } else {
+    buttons.unshift(button("Спрятаться", "hideFromGuards", { primary: true }));
+  }
+  buttons.push(button("Обойти стражу", "detourGuards", {
+    detail: `Свет −${GUARD_DETOUR_LIGHT}`, disabled: !canDetourGuards()
+  }));
+  return { label: "Обратный путь", title: "Дорожные стражники", rows: [], buttons };
 }
 
 function describeBattle() {
@@ -908,7 +1059,9 @@ function describeBattle() {
         detail: state.stamina === MAX_STAMINA ? "Полный запас" : `Силы +${Math.min(REST_STAMINA, MAX_STAMINA - state.stamina)}`,
         disabled: state.stamina === MAX_STAMINA
       }),
-      button("Отступить", "withdraw", {
+      state.battle.roadGuards ? button("Обойти стражу", "withdraw", {
+        detail: `Свет −${GUARD_DETOUR_LIGHT}`, disabled: !canDetourGuards()
+      }) : button("Отступить", "withdraw", {
         detail: patrol ? "На Просеку" : retreat ? `Свет −${retreat.light}` : "",
         disabled: !patrol && (!retreat || state.light < retreat.light)
       })
@@ -1084,6 +1237,7 @@ function renderDetails() {
 
   let details;
   if (state.battle) details = describeBattle();
+  else if (guardsBlocking()) details = describeGuards();
   else if (inCamp) details = describeCamp();
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
@@ -1131,7 +1285,7 @@ function renderDetails() {
 function renderNavigation() {
   const inPrologue = state.view === "prologue";
   const inRegion = state.view === "region";
-  const atExit = inRegion && !state.battle && state.point === regions[state.region].exit;
+  const atExit = inRegion && !state.battle && !guardsBlocking() && state.point === regions[state.region].exit;
   const camp = elements["nav-camp"];
   camp.disabled = inPrologue || (inRegion && !atExit);
   camp.title = inPrologue ? "Откроется после пролога" : camp.disabled ? "Вернитесь к выходу из региона" : "Лагерь";
@@ -1165,7 +1319,7 @@ function renderHud() {
 }
 
 function renderJournal() {
-  const lookingForRope = hasLens() && !state.hookCrafted;
+  const lookingForRope = ropeQuestActive(state);
   let campObjective = "Добудьте металл для линзы";
   if (state.hookCrafted) campObjective = "Подготовьтесь к следующей вылазке";
   else if (state.storedRope) campObjective = "Соберите крюк из троса";
@@ -1240,10 +1394,18 @@ function questHintPoints(target) {
   }
   if (scene === "location-map") {
     if (target.campSection) return ["camp"];
+    if (target.explore) return Object.keys(regions);
     return Object.entries(target.sites).filter(([, points]) => points.length).map(([region]) => region);
   }
   if (scene === "prologue") return target.sites?.prologue ?? [];
   if (scene === "region") {
+    if (guardsBlocking()) return [];
+    if (target.explore) {
+      return [...state.explored].filter(id => {
+        const event = eventAt(state, id);
+        return !state.resolved.has(id) && (event?.metal || event?.enemy);
+      });
+    }
     const points = target.sites?.[state.region];
     if (points?.length) return points;
     const exit = currentMap().exit;
@@ -1368,10 +1530,13 @@ function renderPins(map) {
     if (available) classes.push("available");
     if (state.resolved.has(id)) classes.push("resolved");
     const selected = id === state.selected;
-    const crate = state.crateLocation === id;
+    const explored = state.explored.has(id);
+    const crate = explored && state.crateLocation === id;
+    const event = map !== prologue && explored && !state.resolved.has(id) ? eventAt(state, id) : undefined;
+    const icon = event?.enemy ? "⚔" : event?.metal ? "◆" : event?.rope ? "✦" : point.icon;
     return `<button type="button" class="${classes.join(" ")}" style="left:${point.x}%;top:${point.y}%"
-      data-action="select" data-value="${id}" aria-label="${point.name}${current ? ", вы здесь" : ""}${crate ? ", здесь ящик" : ""}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}>
-      <span class="pin-symbol" aria-hidden="true">${current ? "" : point.icon}</span>
+      data-action="select" data-value="${id}" aria-label="${point.name}${current ? ", вы здесь" : ""}${crate ? ", здесь ящик" : ""}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${guardsBlocking() ? " disabled" : ""}>
+      <span class="pin-symbol" aria-hidden="true">${current ? "" : icon}</span>
       ${crate ? '<span class="pin-crate" aria-hidden="true">▣</span>' : ""}
       <span class="pin-name">${point.name}</span>
     </button>`;
@@ -1452,7 +1617,7 @@ function renderScene() {
   } else if (map === regions.forest) {
     const bridgeStatus = state.bridgeRestored ? "Восстановлен" : "Ремонт в лагере";
     transitionLegend = bridgePatrolWaiting()
-      ? '<span>Патруль перехватывает ящик на пути к Опушке</span>'
+      ? '<span>Патруль перехватывает добычу на пути к Опушке</span>'
       : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
   }
   elements.legend.innerHTML = map && !battle
