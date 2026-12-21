@@ -25,6 +25,9 @@ const ROAD_GUARDS = "Дорожные стражники";
 const CACHE_CHANCE = 0.5;
 const CACHE_LIGHT_COST = 1;
 const CACHE_METAL = 3;
+const CACHE_METAL_CHANCE = 0.6;
+const CACHE_TRAP_CHANCE = 0.25;
+const CACHE_TRAP_DAMAGE = 2;
 const EXPEDITION_NOTICES = {
   approaching: {
     title: ROAD_GUARDS,
@@ -36,7 +39,7 @@ const EXPEDITION_NOTICES = {
   },
   cache: {
     title: "Тайник",
-    description: "Среди камней виден спрятанный свёрток. Чтобы достать его, придётся осветить нишу."
+    description: "Среди камней виден спрятанный свёрток. Чтобы обыскать нишу, придётся потратить свет. В тайнике может быть ловушка."
   }
 };
 const MAP_MARKER_LABELS = {
@@ -471,13 +474,28 @@ function explorePoint() {
 function resolveCache(search) {
   if (!cacheAwaitingChoice() || pendingExpeditionEvent() || (search && state.light <= CACHE_LIGHT_COST)) return;
   state.resolved.add(state.point);
-  if (search) {
-    state.light -= CACHE_LIGHT_COST;
-    state.cargo += CACHE_METAL;
-    log(`Тайник обыскан. Металл +${CACHE_METAL}, свет −${CACHE_LIGHT_COST}.`);
-  } else {
+  if (!search) {
     log("Вы прошли мимо тайника.");
+    return;
   }
+
+  state.light -= CACHE_LIGHT_COST;
+  const spentLight = `Свет −${CACHE_LIGHT_COST}.`;
+  const roll = Math.random();
+  if (roll < CACHE_METAL_CHANCE) {
+    state.cargo += CACHE_METAL;
+    log(`В тайнике найдено ${CACHE_METAL} металла. ${spentLight}`);
+    return;
+  }
+  if (roll < CACHE_METAL_CHANCE + CACHE_TRAP_CHANCE) {
+    const damage = Math.min(state.health, CACHE_TRAP_DAMAGE);
+    state.health -= damage;
+    const result = `Сработала ловушка. Здоровье −${damage}. ${spentLight}`;
+    if (state.health === 0) failTrip(`${result} Вы потеряли сознание.`);
+    else log(result);
+    return;
+  }
+  log(`Тайник оказался пуст. ${spentLight}`);
 }
 
 function collect() {
