@@ -865,7 +865,8 @@ html { scrollbar-gutter: stable; }
 }
 .hero-loadout {
   display: grid;
-  flex: 1 0 auto;
+  flex: 1 1 0;
+  min-height: 320px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1fr);
   grid-template-rows: repeat(3, minmax(84px, 1fr));
   gap: clamp(6px, 1.55cqi, 14px);
@@ -895,6 +896,7 @@ html { scrollbar-gutter: stable; }
 .hero-slot {
   display: grid;
   grid-template-columns: minmax(0, .75fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
   gap: clamp(3px, 1cqi, 12px);
   padding: clamp(8px, 1.55cqi, 16px);
@@ -907,7 +909,7 @@ html { scrollbar-gutter: stable; }
 .hero-slot-art {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   max-height: 128px;
   object-fit: contain;
 }
@@ -927,12 +929,12 @@ html { scrollbar-gutter: stable; }
 }
 .hero-slot.empty .hero-slot-art { opacity: .6; filter: saturate(.25); }
 .hero-slot.empty strong { color: #b6aa96; }
-.hero-slot:is(:hover, [aria-pressed="true"]) {
+:is(.hero-slot, .hero-skill):is(:hover, [aria-pressed="true"]) {
   --plate-edge: linear-gradient(var(--gold-bright), #bd894b);
   --plate-surface: linear-gradient(145deg, #3e3020, #201b15);
 }
-.hero-slot[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px #cc9b535c; }
-.hero-slot:focus-visible { outline-offset: 2px; }
+:is(.hero-slot, .hero-skill)[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px #cc9b535c; }
+:is(.hero-slot, .hero-skill):focus-visible { outline-offset: 2px; }
 
 .hero-stats {
   display: grid;
@@ -978,10 +980,59 @@ html { scrollbar-gutter: stable; }
   border: 1px solid #a8875866;
 }
 
+.hero-skills {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  margin-top: clamp(9px, 1.8cqi, 18px);
+  padding-top: clamp(6px, 1.2cqi, 12px);
+  border-top: 1px solid #80674785;
+}
+.hero-skill-group {
+  display: grid;
+  justify-items: center;
+  gap: clamp(5px, .85cqi, 9px);
+  min-width: 0;
+}
+.hero-skill-group + .hero-skill-group { border-inline-start: 1px solid #80674774; }
+.hero-skill-group h3 {
+  margin: 0;
+  color: var(--soft);
+  text-align: center;
+  font: 400 clamp(12px, 1.9cqi, 17px)/1.15 var(--display);
+}
+.hero-skill-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(38px, 12cqi, 76px);
+  gap: clamp(5px, 1.35cqi, 12px);
+}
+.hero-skill {
+  --bevel: 5px;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+}
+.hero-skill[data-slot="strike"],
+.hero-skill[data-slot="flare"] { --plate-surface: radial-gradient(#713618, #2a1512 77%); }
+.hero-skill[data-slot="recover-stamina"] { --plate-surface: radial-gradient(#6e4c23, #24170e 80%); }
+.hero-skill img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.hero-skill.empty { --plate-edge: linear-gradient(#847969, #645648); }
+.hero-skill.empty img { opacity: .54; filter: saturate(.44); }
+
 .hero-equipment-options { margin-top: 12px; }
 
 @container hero (max-width: 560px) {
   .hero-loadout {
+    min-height: 254px;
     grid-template-rows: repeat(3, minmax(68px, 1fr));
     margin-inline: 0;
     padding-top: 34px;
@@ -989,11 +1040,12 @@ html { scrollbar-gutter: stable; }
   .hero-portrait { top: -22px; width: 135%; height: calc(100% + 22px); }
   .hero-slot {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
     align-content: center;
     justify-items: center;
     padding: 4px;
   }
-  .hero-slot-art { max-width: 36px; max-height: 36px; }
+  .hero-slot-art { max-width: 36px; height: auto; max-height: 36px; }
   .hero-slot-label { gap: 1px; padding: 0; border: 0; text-align: center; }
   .hero-stat { column-gap: 4px; padding: 6px; }
   .hero-stat-label, .hero-stat-value { padding-inline-start: 0; border: 0; }
@@ -1352,7 +1404,7 @@ html { scrollbar-gutter: stable; }
     grid-template-columns: minmax(0, 1fr);
   }
   .scene { min-height: 375px; }
-  .scene:has(.hero-panel:not([hidden])) { min-height: 375px; }
+  .scene:has(.hero-panel:not([hidden])) { min-height: 460px; }
   .status-list strong { max-width: 150px; }
 }
 
