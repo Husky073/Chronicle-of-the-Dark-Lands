@@ -329,6 +329,7 @@ const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
   "quarry-combat", "quarry-title", "quarry-hexes", "quarry-hero", "quarry-guard", "quarry-hero-ring", "quarry-swing", "quarry-actions",
+  "quarry-order-list", "quarry-meters", "quarry-status",
   "camp-spots", "village-spots", "village-region-exit", "village-region-name",
   "regional-world-map", "departure-dialog", "departure-warning",
   "expedition-event-dialog", "expedition-event-title", "expedition-event-description",
@@ -815,6 +816,8 @@ function fightTurn(action, destination) {
   if (!battle) return;
   const quarry = isQuarryBattle();
   const moving = action === "step";
+  const skipping = action === "skip";
+  if (skipping && !quarry) return;
   if (moving && (!quarry || destination === battle.enemyHex || !quarryNeighbors(battle.heroHex).includes(destination))) return;
   if (quarry && action === "strike" &&
       !quarryAdjacent(QUARRY_HEX_BY_ID.get(battle.heroHex), QUARRY_HEX_BY_ID.get(battle.enemyHex))) return;
@@ -828,6 +831,8 @@ function fightTurn(action, destination) {
   if (moving) {
     battle.heroHex = destination;
     result = "Вы сделали шаг.";
+  } else if (skipping) {
+    result = "Вы пропустили ход.";
   } else if (resting) {
     const recovered = Math.min(REST_STAMINA, MAX_STAMINA - state.stamina);
     if (!recovered) return;
@@ -1017,6 +1022,7 @@ const actions = {
   bribeGuards,
   detourGuards,
   quarryStep: cell => fightTurn("step", cell),
+  quarrySkip: () => fightTurn("skip"),
   strike: () => fightTurn("strike"),
   flare: () => fightTurn("flare"),
   recoverStamina: () => fightTurn("rest"),
@@ -2074,17 +2080,18 @@ function quarryHexStyle(hex) {
 }
 
 function quarryMeter(resource, label, current, max) {
-  return `<div class="quarry-meter" data-meter="${resource}">
-    <img src="assets/resources/${resource}.png" alt="" width="36" height="36">
+  return `<div class="quarry-meter" data-meter="${resource}" role="meter"
+    aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${current}">
     <span>${label}</span><span>${current} / ${max}</span>
     <span class="quarry-meter-track" aria-hidden="true"><i style="--fill:${current / max * 100}%"></i></span>
   </div>`;
 }
 
-function quarryAction(label, action, glyph, detail, disabled) {
-  return `<button class="quarry-action" type="button" data-action="${action}" data-value=""${disabled ? " disabled" : ""}>
-    <span class="quarry-action-icon" aria-hidden="true">${glyph}</span>
-    <span>${label}<small>${detail}</small></span>
+function quarryAction(label, action, art, detail, disabled) {
+  return `<button class="quarry-action quarry-frame" type="button" data-action="${action}" data-value=""
+    title="${detail}"${disabled ? " disabled" : ""}>
+    <span class="quarry-art" data-art="${art}" aria-hidden="true"></span>
+    <span>${label}<span class="sr-only">. ${detail}</span></span>
   </button>`;
 }
 
@@ -2134,32 +2141,36 @@ function renderQuarryCombat() {
   const leaveText = battle.roadGuards ? `Обойти стражу · −${GUARD_DETOUR_LIGHT} свет` : retreat
     ? `Отступить · −${retreat.light} свет` : "Отступить";
   const canLeave = battle.roadGuards ? canDetourGuards() : retreat && state.light >= retreat.light;
-  const panel = elements["quarry-actions"];
-  panel.innerHTML = `
-    <div class="quarry-meters">
-      ${quarryMeter("health", "Здоровье", state.health, MAX_HEALTH)}
-      ${quarryMeter("stamina", "Запас сил", state.stamina, MAX_STAMINA)}
-    </div>
-    <div class="quarry-intent" data-intent="${battle.intent}">
-      <h3>${battle.name}</h3>
-      <p>${ENEMY_INTENTS[battle.intent].title}</p>
-      <small>Здоровье противника ${battle.health} / ${ENEMY_HEALTH}</small>
-    </div>
-    <div class="quarry-turn-controls">
-      ${quarryAction("Удар", "strike", "⚔", canStrike ?
-        `Урон ${damageToEnemy(STRIKE_DAMAGE, amplified)} · Силы −${STRIKE_STAMINA}` : "Подойдите вплотную", !canStrike || state.stamina < STRIKE_STAMINA)}
-      ${quarryAction("Вспышка", "flare", "✦", flareInRange ?
-        `Урон ${damageToEnemy(FLARE_DAMAGE)} · Силы −${FLARE_STAMINA}` : "Нужна прямая видимость в пределах 3 клеток",
-        !flareInRange || state.stamina < FLARE_STAMINA)}
-      ${quarryAction("Перевести дух", "recoverStamina", "≋", rest ? `Силы +${rest}` : "Полный запас", !rest)}
-    </div>
-    <p class="quarry-step-help">Шаг завершает ход.</p>
+  const enemyIntent = ENEMY_INTENTS[battle.intent].title;
+  elements["quarry-order-list"].innerHTML = `
+    <li class="quarry-order-card quarry-frame" aria-current="step" title="Герой · Ваш ход">
+      <span class="quarry-art" data-art="hero" aria-hidden="true"></span>
+      <span class="sr-only">Герой. Ваш ход</span>
+    </li>
+    <li class="quarry-order-card quarry-frame" title="${battle.name} · ${enemyIntent} · ХП ${battle.health} / ${ENEMY_HEALTH}">
+      <span class="quarry-art" data-art="guard" aria-hidden="true"></span>
+      <span class="quarry-enemy-health" aria-hidden="true"><i style="--fill:${battle.health / ENEMY_HEALTH * 100}%"></i></span>
+      <span class="sr-only">${battle.name}. ${enemyIntent}. ХП ${battle.health} / ${ENEMY_HEALTH}</span>
+    </li>`;
+  elements["quarry-meters"].innerHTML = `
+    ${quarryMeter("health", "ХП", state.health, MAX_HEALTH)}
+    ${quarryMeter("stamina", "Запас сил", state.stamina, MAX_STAMINA)}`;
+  elements["quarry-actions"].innerHTML = `
+    ${quarryAction("Удар", "strike", "strike", canStrike ?
+      `Урон ${damageToEnemy(STRIKE_DAMAGE, amplified)} · Силы −${STRIKE_STAMINA}` : "Подойдите вплотную", !canStrike || state.stamina < STRIKE_STAMINA)}
+    ${quarryAction("Вспышка", "flare", "flare", flareInRange ?
+      `Урон ${damageToEnemy(FLARE_DAMAGE)} · Силы −${FLARE_STAMINA}` : "Нужна прямая видимость в пределах 3 клеток",
+      !flareInRange || state.stamina < FLARE_STAMINA)}
+    ${quarryAction("Перевести дух", "recoverStamina", "rest", rest ? `Силы +${rest}` : "Полный запас", !rest)}`;
+  const status = elements["quarry-status"];
+  status.innerHTML = `
+    <p class="quarry-intent" data-intent="${battle.intent}">${enemyIntent}</p>
     <p class="quarry-result"></p>
     <div class="quarry-secondary">
-      <button type="button" data-action="withdraw"${canLeave ? "" : " disabled"}>${leaveText}</button>
+      <button type="button" data-action="withdraw" data-value=""${canLeave ? "" : " disabled"}>${leaveText}</button>
       ${renderOilAction()}
     </div>`;
-  panel.querySelector(".quarry-result").textContent = state.lastResult;
+  status.querySelector(".quarry-result").textContent = state.lastResult;
 }
 
 function renderScene() {
