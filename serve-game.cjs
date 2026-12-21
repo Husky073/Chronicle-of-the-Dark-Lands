@@ -11,7 +11,7 @@ const WORKSPACE = __dirname;
 const HOST = "127.0.0.1";
 const PORTS = { dev: 5173, prod: 4173 };
 const PROD_REF = "refs/chronicle/prod-main";
-const PROD_SOURCE = "+refs/heads/main:" + PROD_REF;
+const PROD_SOURCE = "+refs/heads/prod:" + PROD_REF;
 const APP_ID = "chronicle-of-the-dark-lands";
 const FILES = {
   ".css": "text/css; charset=utf-8",
@@ -161,7 +161,7 @@ function start(mode, noOpen) {
         return reply(200, gamePage(source.toString("utf8"), build, mode), PAGE_TYPE);
       } catch {
         const cause = mode === "prod"
-          ? "Не удалось открыть PROD. Проверьте доступ к origin/main и обновите страницу."
+          ? "Не удалось открыть PROD. Проверьте доступ к origin/prod и обновите страницу."
           : "Не удалось открыть DEV. Запустите лаунчер из рабочей папки игры с доступом к Git.";
         return reply(503, cause);
       }
