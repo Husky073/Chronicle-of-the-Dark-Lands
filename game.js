@@ -32,6 +32,9 @@ const GUARD_EVENTS = {
     description: "Стражники преградили дорогу к выходу и требуют остановиться."
   }
 };
+const MAP_MARKER_LABELS = {
+  metal: "Металл", enemy: "Противник", empty: "Пусто", rope: "Трос", crate: "Ящик", amulet: "Амулет"
+};
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
@@ -771,6 +774,16 @@ function lightAmount(light) {
   return light <= 4 ? `${light} света` : `${light} ед. света`;
 }
 
+function mapSymbol(kind) {
+  const assets = { light: "resources/light.png", metal: "resources/metal.png", amulet: "hero/amulet.webp" };
+  const art = assets[kind] ? `<img src="assets/${assets[kind]}" alt="" width="20" height="20">` : "";
+  return `<i class="map-symbol map-symbol-${kind}" aria-hidden="true">${kind === "enemy" ? "⚔︎" : art}</i>`;
+}
+
+function resourceCost(kind, label) {
+  return `<span class="resource-cost">${mapSymbol(kind)}${label}</span>`;
+}
+
 function describeMap() {
   const map = currentMap();
   const point = map.points[state.selected];
@@ -814,18 +827,20 @@ function describeMap() {
   }
 
   if (current && !explored) {
-    text = "Исследуйте локацию, чтобы открыть местные действия, или выберите следующий переход.";
+    text = state.view === "region"
+      ? "Что ждёт в этой точке, станет известно после исследования."
+      : "Исследуйте локацию, чтобы открыть местные действия, или выберите следующий переход.";
     buttons.push(button("Исследовать локацию", "explore", { primary: true }));
   }
   if (current && explored && crate) {
     buttons.push(button("Поднять ящик", "takeCrate", {
-      detail: `Свет −${CRATE_PICKUP_LIGHT}`, primary: true, disabled: state.light < CRATE_PICKUP_LIGHT
+      detail: resourceCost("light", lightAmount(CRATE_PICKUP_LIGHT)), primary: true, disabled: state.light < CRATE_PICKUP_LIGHT
     }));
   }
   if (current && !resolved && (event?.metal || rope)) {
     const cost = state.view === "region" ? 1 : 0;
     buttons.push(button(rope ? "Взять трос" : "Собрать металл", "collect", {
-      detail: cost ? "Свет −1" : "Металл +1", primary: !crate, disabled: state.light < cost
+      detail: cost ? resourceCost("light", lightAmount(cost)) : "Металл +1", primary: !crate, disabled: state.light < cost
     }));
   }
   if (current && amulet) {
@@ -856,8 +871,9 @@ function describeMap() {
         }
       }
     }
+    const detail = state.view === "region" ? resourceCost("light", lightAmount(edge.light)) : `Свет −${edge.light}`;
     buttons.push(button(label, "move", {
-      detail: `Свет −${edge.light}`, value: state.selected, primary: true, disabled: blocked || state.light < edge.light
+      detail, value: state.selected, primary: true, disabled: blocked || state.light < edge.light
     }));
   }
 
@@ -865,6 +881,7 @@ function describeMap() {
   if (canLeave) buttons.push(button("Вернуться в лагерь", "return", { primary: current && explored && !crate, detail: expeditionLoot() }));
 
   if (current && explored && resolved && !crate && !amulet) text = "Здесь всё собрано. Выберите следующий переход.";
+  else if (state.view === "region" && explored && !event && !crate) text = "Здесь ничего не обнаружено.";
   if (!current) {
     if (!edge) text += " Сначала подойдите к соседней точке.";
 
@@ -872,7 +889,9 @@ function describeMap() {
   }
 
   const directions = current ? links(state.point, map).map(edge => {
-    const detail = routeBlocked(edge.kind) ? "Закрыто" : `${edge.light}`;
+    let detail = `${edge.light}`;
+    if (routeBlocked(edge.kind)) detail = "Закрыто";
+    else if (state.view === "region") detail = resourceCost("light", lightAmount(edge.light));
     return button(map.points[edge.to].name, "select", { value: edge.to, detail });
   }) : [];
   return { label: current ? "Вы здесь" : "Точка маршрута", title: point.name, text, rows, buttons, directions };
@@ -1034,7 +1053,7 @@ function describeGuards() {
   if (noticed) {
     const canBribe = state.cargo + state.metal >= GUARD_BRIBE;
     buttons.unshift(button("Откупиться", "bribeGuards", {
-      detail: `${GUARD_BRIBE} металла`, primary: true, disabled: !canBribe,
+      detail: resourceCost("metal", `${GUARD_BRIBE} металла`), primary: true, disabled: !canBribe,
       note: canBribe ? "" : "Недостаточно металла"
     }));
   } else {
@@ -1043,9 +1062,9 @@ function describeGuards() {
   const canDetour = canDetourGuards();
   const detourNote = state.light < GUARD_DETOUR_LIGHT ? "Недостаточно света" : "Не хватит света на путь к выходу";
   buttons.push(button("Обойти стражу", "detourGuards", {
-    detail: lightAmount(GUARD_DETOUR_LIGHT), disabled: !canDetour, note: canDetour ? "" : detourNote
+    detail: resourceCost("light", lightAmount(GUARD_DETOUR_LIGHT)), disabled: !canDetour, note: canDetour ? "" : detourNote
   }));
-  return { label: "Обратный путь", title: ROAD_GUARDS, rows: [], buttons };
+  return { label: "Обратный путь", title: ROAD_GUARDS, notice: state.expedition.guards, rows: [], buttons };
 }
 
 function describeBattle() {
@@ -1243,7 +1262,8 @@ function renderDetails() {
   const result = state.lastResult ? '<p class="action-result"></p>' : "";
   const show = markup => {
     body.innerHTML = markup;
-    if (result) body.querySelector(".action-result").textContent = state.lastResult;
+    const output = body.querySelector(".action-result");
+    if (output) output.textContent = state.lastResult;
   };
   if (worldMapOpen) {
     show(`<section class="world-summary" aria-labelledby="world-region-title">
@@ -1292,6 +1312,9 @@ function renderDetails() {
     details.buttons.push(button("Оставить ящик", "leaveCrate"));
   }
   const description = details.text ? `<p class="description">${details.text}</p>` : "";
+  const feedback = details.notice ? `<div class="guard-notice" data-stage="${details.notice}">
+      <span class="guard-event-icon" aria-hidden="true"></span><p>${GUARD_EVENTS[details.notice].description}</p>
+    </div>` : result;
   show(`${details.preview ? `<div class="region-preview" data-region="${details.preview}" aria-hidden="true"></div>` : ""}
     <header class="details-heading">
     ${details.label ? `<div class="kicker">${details.label}</div>` : ""}
@@ -1302,8 +1325,8 @@ function renderDetails() {
     ${details.feature ? "" : description}
     </header>
     ${details.feature ? `${details.feature}${description}` : ""}
-    <ul class="status-list">${details.rows.map(statusRow).join("")}</ul>
-    ${result}
+    ${details.notice ? "" : `<ul class="status-list">${details.rows.map(statusRow).join("")}</ul>`}
+    ${feedback}
     <div class="actions">${details.buttons.join("")}${renderOilAction()}</div>
     ${details.directions?.length ? `<section class="next-routes" aria-label="Идти дальше">
       <h3>Идти дальше</h3>
@@ -1465,6 +1488,7 @@ function renderQuestHints(target = trackedQuest()?.target) {
 }
 
 function nextStepControl(points, actions, pins, spots, workshopAction) {
+  if (guardsBlocking()) return null;
   if (workshopAction) return workshopAction;
   const scene = elements.scene.dataset.scene;
   const findAction = (action, value) => actions.find(control =>
@@ -1548,8 +1572,37 @@ function renderLocationMapPins() {
   return markers.join("");
 }
 
+function expeditionMarker(point) {
+  if (!state.explored.has(point)) return "unknown";
+  if (state.crateLocation === point) return "crate";
+  const event = eventAt(state, point);
+  if (state.resolved.has(point)) return event?.amulet && !state.amulet ? "amulet" : "empty";
+  if (event?.rope) return "rope";
+  if (event?.enemy) return "enemy";
+  return event?.metal ? "metal" : "empty";
+}
+
+function renderGuardMarker(position, atPoint = false) {
+  return `<span class="route-guards${atPoint ? " at-point" : ""}" data-stage="${state.expedition.guards}" style="${position}">
+    ${mapSymbol("guards")}<span class="route-guards-label">Стражники</span>
+  </span>`;
+}
+
+function renderExpeditionLegend(map) {
+  const kinds = new Set(Object.keys(map.points).map(expeditionMarker));
+  const keys = [
+    ["metal", "Металл"], ["enemy", "Противник"], ["empty", "Пустая точка"]
+  ].filter(([kind]) => kinds.has(kind));
+  const questItem = ["rope", "crate", "amulet"].find(kind => kinds.has(kind));
+  if (questItem) keys.push([questItem, "Предмет задания"]);
+  if (guardsBlocking()) keys.push(["guards", ROAD_GUARDS]);
+  return keys.map(([kind, label]) => `<span>${mapSymbol(kind)}${label}</span>`).join("");
+}
+
 function renderPins(map) {
   const neighbors = links(state.point, map);
+  const expedition = map !== prologue;
+  const guardRoute = expedition && guardsBlocking() ? routeToExit(map) : null;
   const pins = Object.entries(map.points).map(([id, point]) => {
     const current = id === state.point;
     const available = neighbors.some(edge =>
@@ -1560,15 +1613,15 @@ function renderPins(map) {
     if (available) classes.push("available");
     if (state.resolved.has(id)) classes.push("resolved");
     const selected = id === state.selected;
-    const explored = state.explored.has(id);
-    const crate = explored && state.crateLocation === id;
-    const event = map !== prologue && explored && !state.resolved.has(id) ? eventAt(state, id) : undefined;
-    const icon = event?.enemy ? "⚔" : event?.metal ? "◆" : event?.rope ? "✦" : point.icon;
+    const marker = expedition ? expeditionMarker(id) : null;
+    const markerLabel = MAP_MARKER_LABELS[marker];
+    const symbol = marker && !(current && marker === "unknown")
+      ? mapSymbol(marker) : `<span class="pin-symbol" aria-hidden="true">${current ? "" : point.icon}</span>`;
+    const label = [point.name, current && "вы здесь", markerLabel].filter(Boolean).join(", ");
     return `<button type="button" class="${classes.join(" ")}" style="left:${point.x}%;top:${point.y}%"
-      data-action="select" data-value="${id}" aria-label="${point.name}${current ? ", вы здесь" : ""}${crate ? ", здесь ящик" : ""}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${guardsBlocking() ? " disabled" : ""}>
-      <span class="pin-symbol" aria-hidden="true">${current ? "" : icon}</span>
-      ${crate ? '<span class="pin-crate" aria-hidden="true">▣</span>' : ""}
-      <span class="pin-name">${point.name}</span>
+      data-action="select" data-value="${id}"${marker ? ` data-event="${marker}"` : ""} aria-label="${label}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${guardRoute ? " disabled" : ""}>
+      ${symbol}
+      <span class="pin-name">${point.name}${markerLabel ? `<span class="pin-event">${markerLabel}</span>` : ""}</span>
     </button>`;
   });
 
@@ -1576,14 +1629,22 @@ function renderPins(map) {
     const from = map.points[a];
     const to = map.points[b];
     const { cost, blocked, selected } = describeRoute(a, b, light, kind);
-    let label = cost;
+    let label = expedition && !kind ? resourceCost("light", cost) : cost;
     if (kind === "descent") label = blocked ? "Крюк" : `← ${cost}`;
     const watched = kind === "bridge" && !blocked && bridgePatrolWaiting();
     if (kind === "bridge") label = blocked ? "Мост" : `Мост · ${cost}`;
     const variant = [kind, blocked && "blocked", selected && "selected", watched && "watched"].filter(Boolean).join(" ");
     const position = `left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%`;
     pins.push(`<span class="route-cost ${variant}" aria-hidden="true" style="${position}">${label}</span>`);
-    if (watched) pins.push(`<span class="route-patrol" style="${position}">Патруль</span>`);
+    const guardsHere = guardRoute?.next && (
+      (a === state.point && b === guardRoute.next) || (b === state.point && a === guardRoute.next)
+    );
+    if (guardsHere) pins.push(renderGuardMarker(position));
+    else if (watched) pins.push(`<span class="route-patrol" style="${position}">Патруль</span>`);
+  }
+  if (guardRoute && !guardRoute.next) {
+    const { x, y } = map.points[state.point];
+    pins.push(renderGuardMarker(`left:${x}%;top:${y}%`, true));
   }
   return pins.join("");
 }
@@ -1632,8 +1693,10 @@ function renderScene() {
   elements["scene-content"].inert = heroOpen;
   elements["hero-panel"].hidden = !heroOpen;
   elements["hero-panel"].innerHTML = heroOpen ? renderHero() : "";
-  const tags = { prologue: "Карта тракта", camp: "", "world-map": "", "location-map": "", region: "Карта вылазки", combat: "Бой" };
-  elements["scene-tag"].textContent = tags[scene];
+  const tags = { prologue: "Карта тракта", camp: "", "world-map": "", "location-map": "", combat: "Бой" };
+  elements["scene-tag"].innerHTML = scene === "region"
+    ? `${map.title}<span class="scene-tag-detail"> · карта вылазки</span>`
+    : tags[scene];
   if (worldMapOpen) elements.pins.innerHTML = renderWorldPins();
   else if (scene === "location-map") elements.pins.innerHTML = renderLocationMapPins();
   else elements.pins.innerHTML = map && !battle ? renderPins(map) : "";
@@ -1650,9 +1713,10 @@ function renderScene() {
       ? '<span>Патруль перехватывает добычу на пути к Опушке</span>'
       : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
   }
-  elements.legend.innerHTML = map && !battle
-    ? '<span><i class="legend-dot"></i>Вы здесь</span><span><i class="legend-route"></i>Доступный путь</span><span><b class="legend-cost">1</b>Расход света</span>' + transitionLegend
-    : "";
+  elements.legend.innerHTML = map && !battle ? `
+    <span><i class="legend-dot"></i>Вы здесь</span><span><i class="legend-route"></i>Доступный переход</span>
+    <span>${map === prologue ? '<b class="legend-cost">1</b>' : `<b class="legend-cost">${resourceCost("light", 1)}</b>`}Расход света</span>
+    ${transitionLegend}${scene === "region" ? renderExpeditionLegend(map) : ""}` : "";
   const intent = battle && ENEMY_INTENTS[battle.intent];
   elements.encounter.hidden = !battle;
   elements.encounter.innerHTML = battle ? `<span class="enemy-glyph" aria-hidden="true">⚔︎</span>
