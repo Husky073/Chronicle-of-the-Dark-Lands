@@ -81,7 +81,7 @@ function restoreGame(snapshot) {
       if (game.crateLocation === "warehouse" && !crateQuestActive(game)) game.crateLocation = null;
       game.expedition = createExpedition(game, true);
     } else {
-      const { events, visited, seenEvent, returnChecked, guards, acknowledgedGuards } = game.expedition;
+      const { events, visited, seenEvent, returnChecked, guards, acknowledgedGuards, acknowledgedCache } = game.expedition;
       if (!events || typeof events !== "object" || Array.isArray(events) ||
           !Object.entries(events).every(([point, id]) => Object.hasOwn(map.points, point) && Object.hasOwn(EXPEDITION_EVENTS, id)) ||
           !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => Object.hasOwn(map.points, point)) ||
@@ -89,7 +89,8 @@ function restoreGame(snapshot) {
           ![null, "approaching", "noticed"].includes(guards) || (guards && (!returnChecked || game.battle))) return null;
       game.expedition = {
         events: { ...events }, visited: [...new Set(visited)], seenEvent, returnChecked, guards,
-        acknowledgedGuards: acknowledgedGuards === guards ? guards : null
+        acknowledgedGuards: acknowledgedGuards === guards ? guards : null,
+        acknowledgedCache: acknowledgedCache === true
       };
     }
   } else {
