@@ -98,7 +98,7 @@ const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
   "camp-spots", "camp-light-hint", "camp-stamina-hint", "departure-dialog", "departure-warning",
-  "nav-camp", "nav-hero", "map-world", "map-location",
+  "nav-camp", "nav-hero", "map-world", "map-location", "fullscreen-button",
   "journal-panel", "quest-list", "completed-quest-list",
   "quests-current-tab", "quests-current-panel", "quests-current-empty",
   "quests-completed-tab", "quests-completed-panel", "quests-completed-empty"
@@ -1375,6 +1375,7 @@ function renderScene() {
   const map = worldMapOpen ? null : currentMap();
   const battle = worldMapOpen ? null : state.battle;
   const scene = worldMapOpen ? "world-map" : battle ? "combat" : state.view;
+  const changedScreen = elements.scene.dataset.scene !== scene || elements["hero-panel"].hidden === heroOpen;
   elements.scene.dataset.scene = scene;
   elements.scene.dataset.region = state.region;
   const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
@@ -1416,6 +1417,7 @@ function renderScene() {
       <span class="intent-detail">${intent.detail}</span>
     </div>` : "";
   drawRoutes();
+  if (changedScreen) window.scrollTo(0, 0);
 }
 
 function renderCampSpots() {
@@ -1456,8 +1458,8 @@ function render({ showWorldMap = false, showHero = false } = {}) {
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
 }
 
-elements["camp-spots"].addEventListener("click", event => {
-  if (state.view !== "camp") return;
+elements.scene.addEventListener("click", event => {
+  if (elements.scene.dataset.scene !== "camp" || heroOpen) return;
   const target = event.target.closest(".camp-hotspot")?.querySelector(".camp-spot");
   if (!target || state.campSection === target.dataset.campSection) {
     closeCampSection();
@@ -1582,6 +1584,22 @@ document.addEventListener("click", event => {
       ?? buttons.find(button => button.dataset.action === "select" && button.dataset.value === state.selected);
     nextControl?.focus({ preventScroll: true });
   }
+});
+
+const fullscreenButton = elements["fullscreen-button"];
+fullscreenButton.hidden = !document.fullscreenEnabled;
+fullscreenButton.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    elements.announcement.textContent = "Браузер не разрешил переключить полноэкранный режим.";
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const active = Boolean(document.fullscreenElement);
+  fullscreenButton.setAttribute("aria-pressed", active);
+  fullscreenButton.title = active ? "В оконный режим" : "На весь экран";
 });
 
 initializeProgress();

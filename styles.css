@@ -19,12 +19,9 @@
 
 body {
   display: flex;
-  min-width: 320px;
-  min-height: 100svh;
+  min-height: 100dvh;
   flex-direction: column;
-  justify-content: safe center;
   margin: 0;
-  padding-block: clamp(14px, 3svh, 30px);
   background: radial-gradient(ellipse at 50% 0%, #28251e 0%, var(--base) 61%) fixed;
   color: var(--text);
   font: 14px/1.55 var(--body);
@@ -36,23 +33,34 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4p
 h1, h2, p { margin: 0; }
 
 .screen-title {
-  margin: 0 auto clamp(12px, 2svh, 22px);
-  padding-inline: 12px;
+  padding: clamp(6px, 1.2dvh, 12px) 12px;
   color: var(--text);
-  font: 400 clamp(30px, 4vw, 54px)/1.06 var(--display);
+  font: 400 clamp(26px, 3.25vw, 48px)/1.06 var(--display);
   text-align: center;
   text-wrap: balance;
 }
 
 .game-shell {
-  width: min(100% - 48px, 1540px);
-  margin-inline: auto;
-  border: 1px solid #61513c;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
   background: var(--panel);
-  box-shadow: 0 8px 30px #05080550;
 }
 
-.topbar { border-bottom: 1px solid #61513c; }
+.game-shell > main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-bottom: 1px solid #61513c;
+}
 
 .topbar-inner {
   display: flex;
@@ -62,6 +70,10 @@ h1, h2, p { margin: 0; }
   padding-inline: 10px;
   background: linear-gradient(180deg, #24211b, #141413 84%);
 }
+
+.topbar-controls { display: flex; flex: none; gap: 8px; }
+.fullscreen-button { font-family: "Segoe UI Symbol", var(--body); }
+.fullscreen-button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-bright); }
 
 .game-nav {
   display: flex;
@@ -294,36 +306,52 @@ h1, h2, p { margin: 0; }
 
 .playfield {
   --map-ratio: 4 / 3;
+  --journal-width: 226px;
+  --actions-width: 340px;
+  --panel-gap: 1px;
   display: grid;
+  flex: 1;
   grid-template-areas: "journal scene details";
-  grid-template-columns: minmax(185px, 226px) minmax(0, 1fr) minmax(280px, 340px);
-  gap: 1px;
+  grid-template-columns: minmax(185px, var(--journal-width)) minmax(0, 1fr) minmax(280px, var(--actions-width));
+  gap: var(--panel-gap);
   background: #61513c;
 }
-
-html { scrollbar-gutter: stable; }
 
 .scene {
   grid-area: scene;
   position: relative;
   isolation: isolate;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  background: #151813;
+}
+.scene-content {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  min-height: clamp(440px, calc(100svh - 315px), 670px);
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: var(--map-ratio);
   flex-direction: column;
   overflow: hidden;
   background: #252e25;
 }
-.scene-content { display: contents; }
-.scene-content[inert] { visibility: hidden; }
+.scene-content[inert] { display: none; }
 
-.map-art, .scene::before, .scene::after { position: absolute; inset: 0; pointer-events: none; }
+.map-art, .scene-content::before, .scene-content::after, .hero-panel::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .map-art {
   z-index: -2;
   background-position: center;
   background-size: cover;
 }
 
-.scene::before {
+.scene-content::before {
   z-index: -1;
   background:
     linear-gradient(#d8e0c312 1px, transparent 1px) 50% 50% / 56px 56px,
@@ -333,7 +361,7 @@ html { scrollbar-gutter: stable; }
   content: "";
 }
 
-.scene::after {
+.scene-content::after, .hero-panel::after {
   z-index: 6;
   inset: 8px;
   border: 1px solid #e0c48d40;
@@ -350,28 +378,17 @@ html { scrollbar-gutter: stable; }
   filter: saturate(.47) sepia(.13) contrast(1.08);
 }
 
-.scene:is([data-scene="world-map"], [data-scene="location-map"], [data-scene="region"], [data-scene="combat"]) {
-  width: 100%;
-  min-height: 0;
-  aspect-ratio: var(--map-ratio);
-  align-self: start;
-}
 .scene[data-scene="location-map"] { --art-ratio: 4 / 3; }
 .scene[data-scene="world-map"] { --art-ratio: 3 / 2; }
 .scene[data-scene="location-map"] .map-art { background-image: url("assets/world-atlas.png"); }
 .scene[data-scene="world-map"] .map-art { background-image: url("assets/continental-map.png"); }
-.scene:is([data-scene="world-map"], [data-scene="location-map"])::before {
+.scene:is([data-scene="world-map"], [data-scene="location-map"]) .scene-content::before {
   background: radial-gradient(ellipse at 50% 52%, transparent 54%, #0c0e0ab3);
 }
-.scene[data-scene="camp"] {
-  display: grid;
-  width: 100%;
-  min-height: 0;
-  align-self: start;
-  background: #151813;
-}
+.scene[data-scene="camp"] .scene-content { --map-ratio: 4 / 3; }
 
-.scene[data-scene="camp"] .map-art, .scene[data-scene="camp"]::before { display: none; }
+.scene[data-scene="camp"] .map-art,
+.scene[data-scene="camp"] .scene-content::before { display: none; }
 .camp-spots {
   position: relative;
   width: 100%;
@@ -504,7 +521,7 @@ html { scrollbar-gutter: stable; }
   color: #fff1d1;
 }
 
-.scene[data-scene="combat"]::before {
+.scene[data-scene="combat"] .scene-content::before {
   background: radial-gradient(ellipse at 50% 42%, #1b211ab3, #100f0cf2), linear-gradient(105deg, #703d303d, transparent);
 }
 
@@ -557,12 +574,11 @@ html { scrollbar-gutter: stable; }
 
 .map-plot {
   position: relative;
-  min-height: 270px;
-  flex: 1 0 auto;
+  min-height: 0;
+  flex: 1 1 auto;
   margin: 50px 10px 0;
 }
-.scene[data-scene="region"] .map-plot { min-height: 0; flex-shrink: 1; }
-.scene:is([data-scene="world-map"], [data-scene="location-map"]) .map-plot { min-height: 0; margin: 0; }
+.scene:is([data-scene="world-map"], [data-scene="location-map"]) .map-plot { margin: 0; }
 .routes, .pins { position: absolute; inset: 0; width: 100%; height: 100%; }
 .routes { pointer-events: none; }
 
@@ -845,12 +861,12 @@ html { scrollbar-gutter: stable; }
 .world-summary .description { margin-block: 7px 12px; }
 
 .hero-panel {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
+  position: relative;
   display: flex;
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
   padding: clamp(12px, 2.2vw, 32px);
-  overflow-y: auto;
   background: radial-gradient(ellipse at 50% 45%, #3d3122, #1b1814 58%, #161411);
   container: hero / inline-size;
 }
@@ -982,6 +998,7 @@ html { scrollbar-gutter: stable; }
 
 @container hero (max-width: 560px) {
   .hero-loadout {
+    min-height: 300px;
     grid-template-rows: repeat(3, minmax(68px, 1fr));
     margin-inline: 0;
     padding-top: 34px;
@@ -1302,18 +1319,36 @@ html { scrollbar-gutter: stable; }
 .progress-dialog :is(input, select):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 .progress-reset { margin-top: 15px; color: var(--danger); }
 
-.sr-only {
+.sr-only, :fullscreen .screen-title {
   position: absolute;
   width: 1px;
   height: 1px;
   margin: -1px;
+  padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
 }
 
+@media (width > 1050px) and (height >= 700px) {
+  .scene:has(.scene-content:not([inert])) { container-type: size; }
+  .scene-content { width: min(100%, calc(100cqh * var(--map-ratio))); }
+
+  :fullscreen .game-shell {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+  }
+  :fullscreen .game-shell > main { container-type: size; }
+  :fullscreen .playfield {
+    grid-template-columns:
+      minmax(var(--journal-width), 1fr)
+      min(calc(100cqh * var(--map-ratio)), calc(100% - var(--journal-width) - var(--actions-width) - 2 * var(--panel-gap)))
+      minmax(var(--actions-width), 1.5fr);
+  }
+}
+
 @media (max-width: 1050px) {
-  .game-shell { width: calc(100% - 32px); }
   .playfield {
     grid-template-areas: "scene details" "journal journal";
     grid-template-columns: minmax(0, 1fr) minmax(244px, 285px);
@@ -1326,7 +1361,7 @@ html { scrollbar-gutter: stable; }
   .journal { contain: size; overflow-y: auto; }
 }
 
-@media (width > 740px) {
+@media (width > 740px) and (pointer: fine), (width > 980px) {
   .details { contain: size; }
   .details-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .details-body button:focus-visible { outline-offset: -3px; }
@@ -1341,23 +1376,24 @@ html { scrollbar-gutter: stable; }
   }
   .game-nav { grid-area: 1 / 1; margin-right: 0; }
   .nav-tab { flex: 1 1 0; min-height: 45px; padding: 5px 4px; font-size: clamp(14px, 3vw, 22px); }
-  .progress-button { grid-area: 1 / 2; width: 32px; height: 36px; }
+  .topbar-controls { grid-area: 1 / 2; }
+  .topbar-controls .icon-button { width: 32px; height: 36px; }
   .hud { grid-area: 2 / 1 / auto / -1; justify-self: end; width: min(100%, 530px); }
 }
 
-@media (max-width: 740px) {
-  .game-shell { width: calc(100% - 24px); }
+@media (max-width: 740px), (max-width: 980px) and (pointer: coarse) {
   .playfield {
     grid-template-areas: "scene" "details" "journal";
     grid-template-columns: minmax(0, 1fr);
   }
-  .scene { min-height: 375px; }
-  .scene:has(.hero-panel:not([hidden])) { min-height: 375px; }
   .status-list strong { max-width: 150px; }
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .fullscreen-button { display: none; }
+}
+
 @media (max-width: 470px) {
-  body { min-width: 0; }
   .playfield { --map-ratio: 1 / 1; }
   .nav-tab { flex-direction: column; gap: 1px; font-size: 13px; }
   .nav-tab[aria-pressed="true"]::before { inset: 2px; }
