@@ -29,6 +29,7 @@ async function publishArchive(build, archive) {
   }
 
   if (!existing) {
+    const { stdout: position } = await run("git", ["rev-list", "--first-parent", "--count", build.revision], { cwd: WORKSPACE });
     const notes = path.join(path.dirname(archive), "release-notes.md");
     await writeFile(notes, [
       "PROD " + build.version + " (" + build.revision.slice(0, 7) + ") для Windows x64.",
@@ -36,6 +37,8 @@ async function publishArchive(build, archive) {
       "Распакуйте " + DOWNLOAD_NAME + " целиком и дважды щёлкните Chronicle.exe.",
       "Игра откроется в браузере и будет работать офлайн.",
       "Сохранения доступны в том же профиле браузера по адресу http://127.0.0.1:4273/.",
+      "",
+      "<!-- chronicle-prod-order: " + position.trim() + " -->",
       ""
     ].join("\n"));
     await run("gh", [
