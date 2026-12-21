@@ -1155,6 +1155,7 @@ h1, h2, p { margin: 0; }
 .action:active:enabled { transform: translateY(1px); }
 .action:disabled { border-color: #42483c; background: #242922; color: var(--muted); }
 .action:disabled small { background: transparent; color: var(--muted); }
+.action-note { display: block; margin-top: 4px; color: #dab19d; font-size: 11px; font-weight: 400; }
 
 .equipment-options { display: grid; gap: 7px; }
 .equipment-options .action {
@@ -1327,6 +1328,57 @@ h1, h2, p { margin: 0; }
 
 .progress-button.developer { color: var(--gold); font-size: 11px; font-weight: 700; }
 .game-dialog::backdrop { background: #070a08bf; }
+.guard-event-dialog {
+  width: min(100% - 36px, 500px);
+  padding: clamp(18px, 4vw, 26px);
+  border-color: #b19163;
+  background: radial-gradient(ellipse at 14% 0, #372c1e, #211e18 58%, #191713);
+  box-shadow: inset 0 0 0 4px #211a14, inset 0 0 0 5px #8d775349, 0 18px 75px #060705c9;
+}
+.guard-event-dialog::backdrop { background: #0a0c08a3; }
+.guard-event-dialog[data-stage="noticed"] {
+  border-color: #b58c72;
+  background: radial-gradient(ellipse at 14% 0, #402c22, #231e18 58%, #191713);
+}
+.guard-event-heading {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+}
+.guard-event-heading .kicker { margin-bottom: 4px; }
+.guard-event-heading h2 { font: 400 clamp(24px, 4vw, 31px)/1.1 var(--display); }
+.guard-event-icon {
+  display: grid;
+  width: 43px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #9a805b;
+  border-radius: 4px;
+  background: #242017;
+  color: #e0c28f;
+}
+.guard-event-icon::before {
+  width: 18px;
+  height: 22px;
+  background: linear-gradient(90deg, currentColor 4px, #694f35 4px 8px, currentColor 8px);
+  clip-path: polygon(9% 6%, 50% 0, 91% 6%, 91% 58%, 78% 78%, 50% 100%, 22% 78%, 9% 58%);
+  content: "";
+}
+.guard-event-dialog[data-stage="noticed"] .guard-event-icon {
+  border-color: #a67761;
+  background: #2f2019;
+  color: #ecb89c;
+}
+.guard-event-description { margin: 17px 0 21px; color: #e2d5be; }
+.guard-event-confirmation {
+  display: grid;
+  justify-items: center;
+  padding-top: 15px;
+  border-top: 1px solid #a185585e;
+}
+.guard-event-confirmation .action { width: min(100%, 142px); justify-content: center; }
+
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .dialog-heading h2 { font: 400 32px/1.05 var(--display); }
 .departure-warning { margin-top: 12px; color: var(--soft); }

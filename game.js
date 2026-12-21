@@ -22,6 +22,16 @@ const RETURN_ENCOUNTER_CHANCE = 0.5;
 const GUARD_BRIBE = 2;
 const GUARD_DETOUR_LIGHT = 1;
 const ROAD_GUARDS = "Дорожные стражники";
+const GUARD_EVENTS = {
+  approaching: {
+    title: ROAD_GUARDS,
+    description: "На обратном пути показались стражники. Они идут вам навстречу и пока вас не заметили."
+  },
+  noticed: {
+    title: "Вас заметили",
+    description: "Стражники преградили дорогу к выходу и требуют остановиться."
+  }
+};
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
@@ -110,6 +120,7 @@ const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
   "camp-spots", "camp-light-hint", "camp-stamina-hint", "departure-dialog", "departure-warning",
+  "guard-event-dialog", "guard-event-title", "guard-event-description",
   "nav-camp", "nav-hero", "map-world", "map-location", "fullscreen-button",
   "journal-panel", "quest-list", "completed-quest-list",
   "quests-current-tab", "quests-current-panel", "quests-current-empty",
@@ -214,11 +225,15 @@ function createExpedition(game, legacy = false) {
   const seenEvent = legacy && (Boolean(game.battle) || game.cargo > 0 || game.carriedRope ||
     game.amulet === "carried" || game.crateLocation === "carried" ||
     [...game.explored].some(point => Object.hasOwn(events, point) || point === game.crateLocation));
-  return { events, visited, seenEvent, returnChecked: false, guards: null };
+  return { events, visited, seenEvent, returnChecked: false, guards: null, acknowledgedGuards: null };
 }
 
 function guardsBlocking() {
   return Boolean(state.expedition?.guards);
+}
+
+function guardEventPending() {
+  return guardsBlocking() && state.expedition.guards !== state.expedition.acknowledgedGuards;
 }
 
 function checkReturnEncounter(point, map) {
@@ -730,10 +745,11 @@ const actions = {
   oil: useOil
 };
 
-function button(label, action, { detail = "", value = "", primary = false, disabled = false, pressed } = {}) {
+function button(label, action, { detail = "", note = "", value = "", primary = false, disabled = false, pressed } = {}) {
   const pressedAttribute = pressed === undefined ? "" : ` aria-pressed="${pressed}"`;
+  const hint = note ? `<span class="action-note">${note}</span>` : "";
   return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${action}" data-value="${value}"${pressedAttribute}${disabled ? " disabled" : ""}>
-    <span>${label}</span>${detail ? `<small>${detail}</small>` : primary ? '<span class="action-arrow" aria-hidden="true">→</span>' : ""}
+    <span>${label}${hint}</span>${detail ? `<small>${detail}</small>` : primary ? '<span class="action-arrow" aria-hidden="true">→</span>' : ""}
   </button>`;
 }
 
@@ -1016,16 +1032,20 @@ function describeGuards() {
   const noticed = state.expedition.guards === "noticed";
   const buttons = [button("Вступить в бой", "fightGuards")];
   if (noticed) {
+    const canBribe = state.cargo + state.metal >= GUARD_BRIBE;
     buttons.unshift(button("Откупиться", "bribeGuards", {
-      detail: `${GUARD_BRIBE} металла из добычи или запаса`, disabled: state.cargo + state.metal < GUARD_BRIBE
+      detail: `${GUARD_BRIBE} металла`, primary: true, disabled: !canBribe,
+      note: canBribe ? "" : "Недостаточно металла"
     }));
   } else {
     buttons.unshift(button("Спрятаться", "hideFromGuards", { primary: true }));
   }
+  const canDetour = canDetourGuards();
+  const detourNote = state.light < GUARD_DETOUR_LIGHT ? "Недостаточно света" : "Не хватит света на путь к выходу";
   buttons.push(button("Обойти стражу", "detourGuards", {
-    detail: `Свет −${GUARD_DETOUR_LIGHT}`, disabled: !canDetourGuards()
+    detail: lightAmount(GUARD_DETOUR_LIGHT), disabled: !canDetour, note: canDetour ? "" : detourNote
   }));
-  return { label: "Обратный путь", title: "Дорожные стражники", rows: [], buttons };
+  return { label: "Обратный путь", title: ROAD_GUARDS, rows: [], buttons };
 }
 
 function describeBattle() {
@@ -1206,6 +1226,16 @@ function renderHeroDetails() {
 
 function renderDetails() {
   const body = elements["details-body"];
+  if (guardEventPending()) {
+    const map = currentMap();
+    const { light } = routeToExit(map);
+    body.innerHTML = `<header class="details-heading">
+      <div class="kicker">Вы здесь</div>
+      <div class="details-title"><h3>${map.points[state.point].name}</h3></div>
+    </header>
+    <ul class="status-list">${statusRow(["До выхода", light ? lightAmount(light) : "Вы у выхода", light > state.light ? "danger" : ""])}</ul>`;
+    return;
+  }
   if (heroOpen) {
     body.innerHTML = renderHeroDetails();
     return;
@@ -1672,8 +1702,9 @@ function render({ showWorldMap = false, showHero = false } = {}) {
   renderProgressButton();
   const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
   const currentIntent = intent ? `Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : "";
-  const latest = [state.lastResult, currentIntent].filter(Boolean).join(" ");
+  const latest = guardEventPending() ? "" : [state.lastResult, currentIntent].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
+  renderGuardEvent();
 }
 
 elements.scene.addEventListener("click", event => {
@@ -1700,6 +1731,7 @@ elements.details.addEventListener("click", event => {
 });
 
 function setHeroOpen(open) {
+  if (guardEventPending()) return;
   heroOpen = open;
   selectedHeroSlot = null;
   renderNavigation();
@@ -1754,6 +1786,7 @@ elements["journal-panel"].addEventListener("click", event => {
 });
 
 function performAction(action, value) {
+  if (guardEventPending()) return false;
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
@@ -1764,6 +1797,39 @@ function performAction(action, value) {
   } else return false;
   return true;
 }
+
+const guardEventDialog = elements["guard-event-dialog"];
+
+function renderGuardEvent() {
+  if (!guardEventPending()) {
+    if (guardEventDialog.open) guardEventDialog.close();
+    return;
+  }
+  if (progressUI["progress-dialog"].open) return;
+
+  const stage = state.expedition.guards;
+  const { title, description } = GUARD_EVENTS[stage];
+  guardEventDialog.dataset.stage = stage;
+  elements["guard-event-title"].textContent = title;
+  elements["guard-event-description"].textContent = description;
+  if (!guardEventDialog.open) guardEventDialog.showModal();
+}
+
+progressUI["progress-dialog"].addEventListener("close", renderGuardEvent);
+guardEventDialog.addEventListener("cancel", event => event.preventDefault());
+guardEventDialog.addEventListener("close", renderGuardEvent);
+guardEventDialog.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!guardEventPending()) return;
+  state.expedition.acknowledgedGuards = state.expedition.guards;
+  guardEventDialog.close();
+  saveProgress();
+  renderDetails();
+  renderQuestHints();
+  const body = elements["details-body"];
+  const next = body.querySelector(".action.primary:enabled") ?? body.querySelector(".action:enabled");
+  next?.focus({ preventScroll: true });
+});
 
 function showDepartureWarning() {
   const light = needsLightRefill()
@@ -1794,7 +1860,7 @@ document.addEventListener("click", event => {
   const wasFocused = document.activeElement === target;
   const choosingRoute = action === "select" && elements.details.contains(target);
   if (!performAction(action, value)) return;
-  if (wasFocused && !target.isConnected) {
+  if (wasFocused && !target.isConnected && !guardEventPending()) {
     const buttons = [...document.querySelectorAll("button[data-action]:enabled:not([hidden])")];
     const equivalent = buttons.find(button => button.dataset.action === action && button.dataset.value === value);
     const primary = elements.details.querySelector(".action.primary:enabled");
