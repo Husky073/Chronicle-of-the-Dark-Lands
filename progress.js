@@ -8,7 +8,8 @@ const DEVELOPER_CHECKPOINTS = {
   lens: "Линза установлена",
   equipped: "Крюк и мост готовы",
   warehouse: "Дальний склад перед подъёмом ящика",
-  patrol: "Возвращение с добычей перед патрулём"
+  patrol: "Возвращение с добычей перед патрулём",
+  quarryFight: "Седой карьер перед боем"
 };
 
 const progressUI = Object.fromEntries([
@@ -114,6 +115,7 @@ function restoreGame(snapshot) {
     if (!enemy || !Object.hasOwn(map.points, from)) return null;
     game.battle = { name: enemy, health, intent, from, swordStrikes };
   }
+  if (isQuarryBattle(game)) restoreQuarryPositions(game.battle, snapshot.battle);
   return game;
 }
 
@@ -183,7 +185,12 @@ function makeDeveloperCheckpoint(key) {
 
   warehouse.expedition = createExpedition(warehouse, true);
   patrol.expedition = createExpedition(patrol, true);
-  const checkpoints = { camp, lens, equipped, warehouse, patrol };
+  const quarryFight = {
+    ...lens, view: "region", region: "quarry", point: "fight", selected: "fight", previousPoint: "fork",
+    explored: new Set(["fight"]), light: UPGRADED_LIGHT - 2, stamina: MAX_STAMINA - 1
+  };
+  quarryFight.expedition = createExpedition(quarryFight, true);
+  const checkpoints = { camp, lens, equipped, warehouse, patrol, quarryFight };
   return checkpoints[key];
 }
 
