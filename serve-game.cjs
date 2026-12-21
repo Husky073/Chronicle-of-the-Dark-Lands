@@ -188,8 +188,13 @@ function start(mode, noOpen) {
       try {
         const response = await fetch(new URL("/__chronicle", url), { signal: AbortSignal.timeout(1500) });
         const running = await response.json();
-        if (response.ok && running.app === APP_ID && running.mode === mode && running.workspace === WORKSPACE) {
-          ready();
+        if (response.ok && running.app === APP_ID && running.mode === mode && typeof running.workspace === "string") {
+          if (path.relative(WORKSPACE, running.workspace) === "") {
+            ready();
+            return;
+          }
+          console.error(mode.toUpperCase() + " уже запущен из папки «" + running.workspace + "». Папка этого лаунчера — «" + WORKSPACE + "».");
+          process.exitCode = 1;
           return;
         }
       } catch {
