@@ -544,6 +544,47 @@ h1, h2, p { margin: 0; }
   .camp-hotspot:hover .village-spot-highlight { opacity: .82; }
 }
 
+.village-region-exit {
+  --spot-x: 47.75%;
+  --spot-area: polygon(
+    32.7% 91.7%, 37.1% 90.8%, 41.1% 90.95%, 46.6% 90.8%, 51.4% 91.2%, 57% 91.7%,
+    59.1% 94%, 62.2% 97%, 65.6% 100%, 35% 100%, 34.3% 97.3%, 33.5% 94.2%
+  );
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+.village-region-exit .village-spot-highlight {
+  mask-image: linear-gradient(transparent 90.4%, #000 93.2% 98.8%, transparent);
+}
+.village-region-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  top: auto;
+  bottom: 12px;
+  min-height: 38px;
+  padding-inline: 11px;
+  transform: translateX(-50%);
+  font-size: clamp(14px, 1.2vw, 18px);
+}
+.village-region-exit:hover .village-region-label,
+.village-region-exit:focus-visible .village-region-label {
+  border-color: #ffda94;
+  background: linear-gradient(#503b24, #282119);
+  box-shadow: inset 0 0 0 2px #ecc07f45, 0 0 18px #d9903f5c;
+  color: #fff1d1;
+}
+.village-region-exit:focus-visible { outline: none; }
+.village-region-exit:focus-visible .village-region-label { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+.village-region-exit:focus-visible .village-spot-highlight { opacity: .92; }
+@media (hover: hover) {
+  .village-region-exit:hover .village-spot-highlight { opacity: .92; }
+}
+
 .village-hotspot-tavern {
   --spot-x: 44.3%;
   --spot-y: 53%;
@@ -642,7 +683,57 @@ h1, h2, p { margin: 0; }
 }
 
 .scene[data-scene="camp"] .scene-compass,
-.scene[data-scene="combat"] .scene-compass { display: none; }
+.scene[data-scene="combat"] .scene-compass,
+.scene[data-scene="location-map"] .scene-compass { display: none; }
+
+.regional-world-map {
+  position: absolute;
+  z-index: 5;
+  top: 18px;
+  right: 17px;
+  display: grid;
+  min-width: 88px;
+  justify-items: center;
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+  color: #f5e6c8;
+  font: 400 14px/1.1 var(--display);
+  text-shadow: 0 1px 3px #080a06, 0 1px 5px #100b05;
+  white-space: nowrap;
+}
+.regional-world-map-label { min-height: 26px; margin-top: -3px; padding: 7px 11px 5px; }
+.wind-rose {
+  position: relative;
+  width: 31px;
+  height: 31px;
+  filter: drop-shadow(0 1px 2px #2a1c12);
+  transition: filter .24s ease;
+}
+.wind-rose::before {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    50% 0%, 57% 36%, 76% 24%, 64% 43%, 100% 50%, 64% 57%, 76% 76%, 57% 64%,
+    50% 100%, 43% 64%, 24% 76%, 36% 57%, 0 50%, 36% 43%, 24% 24%, 43% 36%
+  );
+  background: conic-gradient(#fff0c6 0 44deg, #8f6940 44deg 90deg, #f3d4a0 90deg 135deg, #a57a4b 135deg 180deg,
+    #d9ae75 180deg 224deg, #795233 224deg 270deg, #f8d39a 270deg 314deg, #b98e52 314deg 360deg);
+  content: "";
+}
+.wind-rose::after {
+  position: absolute;
+  inset: 41%;
+  border: 1px solid #f4d196;
+  border-radius: 50%;
+  background: #674a2c;
+  content: "";
+}
+.regional-world-map:is(:hover, :focus-visible) .wind-rose {
+  filter: drop-shadow(.65px 0 #ffcf78) drop-shadow(-.65px 0 #ffcf78)
+    drop-shadow(0 .65px #f5c47a) drop-shadow(0 -.65px #f5c47a)
+    drop-shadow(0 0 1.4px #e6a6507d);
+}
 
 .map-plot {
   position: relative;
@@ -1740,7 +1831,10 @@ h1, h2, p { margin: 0; }
   .scene-tag { left: 15px; top: 15px; }
   .scene-tag-detail { display: none; }
   .scene-compass { right: 16px; top: 14px; }
+  .regional-world-map { top: 14px; right: 13px; min-width: 76px; font-size: 12px; }
+  .wind-rose { width: 27px; height: 27px; }
   .camp-spot { min-height: 38px; padding-inline: 7px; font-size: 14px; }
+  .village-region-label { bottom: 10px; min-height: 36px; }
   .map-plot { margin-inline: 6px; }
   .pin { width: 38px; height: 38px; }
   .pin-symbol { font-size: 19px; }
@@ -1761,5 +1855,5 @@ h1, h2, p { margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin, .action, .camp-hotspot::before, .village-spot-highlight { transition: none; }
+  .pin, .action, .camp-hotspot::before, .village-spot-highlight, .wind-rose { transition: none; }
 }

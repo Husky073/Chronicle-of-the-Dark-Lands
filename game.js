@@ -148,7 +148,8 @@ const worldRegions = [
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
-  "camp-spots", "village-spots", "departure-dialog", "departure-warning",
+  "camp-spots", "village-spots", "village-region-exit", "village-region-name",
+  "regional-world-map", "departure-dialog", "departure-warning",
   "expedition-event-dialog", "expedition-event-title", "expedition-event-description",
   "nav-camp", "nav-hero", "map-world", "map-location", "fullscreen-button",
   "journal-panel", "quest-list", "completed-quest-list",
@@ -1375,8 +1376,9 @@ function renderHero() {
 
 function renderHeroDetails() {
   const slot = describeHeroSlots()[selectedHeroSlot] ?? describeHeroSkills()[selectedHeroSlot];
+  const village = currentHub().id === "village";
   const footer = state.view === "camp"
-    ? `<div class="camp-footer">${button("На карту", "worldMap", { primary: true })}</div>` : "";
+    ? `<div class="camp-footer">${button(village ? blackwood.name : "На карту", village ? "locationMap" : "worldMap", { primary: true })}</div>` : "";
   if (!slot) return `<p class="description">Выберите слот экипировки или умение.</p>${footer}`;
   const canEquipAmulet = selectedHeroSlot === "amulet" && state.view === "camp" && state.amulet === "stored";
   const options = selectedHeroSlot === "tool" ? renderEquipmentOptions() : "";
@@ -1429,7 +1431,7 @@ function renderDetails() {
   }
 
   const inCamp = state.view === "camp";
-  const campMap = inCamp ? button("На карту", "worldMap", { primary: true }) : "";
+  const campMap = inCamp && hub.id === "camp" ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
     const prompt = needsHubRest() ? `${hub.restPlace} можно восстановить здоровье, свет и силы.`
       : hub.id === "village" ? "Выберите здание." : "Выберите место на сцене.";
@@ -1488,7 +1490,7 @@ function renderDetails() {
       <h3>Идти дальше</h3>
       ${details.directions.join("")}
     </section>` : ""}
-    ${inCamp ? `<div class="camp-footer">${campMap}</div>` : ""}`);
+    ${campMap ? `<div class="camp-footer">${campMap}</div>` : ""}`);
 }
 
 function renderNavigation() {
@@ -1602,7 +1604,8 @@ function questHintPoints(target) {
   if (scene === "world-map") return ["locationMap"];
   if (scene === "camp") {
     if (target.campSection) return [hubSpotSection(target.campSection), target.campSection];
-    return canDepart() ? ["worldMap"] : ["fire"];
+    if (!canDepart()) return ["fire"];
+    return [currentHub().id === "village" ? "locationMap" : "worldMap"];
   }
   if (scene === "location-map") {
     if (target.campSection) return ["camp"];
@@ -1629,8 +1632,10 @@ function questHintPoints(target) {
 function renderQuestHints(target = trackedQuest()?.target) {
   const points = questHintPoints(target);
   const pins = [...elements.pins.querySelectorAll("button")];
-  const spots = [...hubSpots().querySelectorAll("button")];
+  const spots = [...hubSpots().querySelectorAll("[data-camp-section]")];
+  const villageExit = elements["village-region-exit"];
   const actions = [...elements["details-body"].querySelectorAll("button[data-action]")].filter(control => !control.disabled);
+  if (!heroOpen && !elements["village-spots"].hidden) actions.push(villageExit);
   const workshopAction = elements.scene.dataset.scene === "camp" && target?.action && target.campSection === state.campSection
     ? actions.find(control => control.dataset.action === target.action) : null;
   const next = nextStepControl(points, actions, pins, spots, workshopAction);
@@ -1639,8 +1644,9 @@ function renderQuestHints(target = trackedQuest()?.target) {
     const { action, value, campSection } = control.dataset;
     const point = campSection ?? (action === "hubSection" || (action === "select" && pins.includes(control)) ? value : action);
     const marked = !control.disabled && (control === workshopAction || points.includes(point));
-    control.toggleAttribute("data-quest-target", marked);
-    control.toggleAttribute("data-next-step", control === next);
+    const marker = control === villageExit ? villageExit.lastElementChild : control;
+    marker.toggleAttribute("data-quest-target", marked);
+    marker.toggleAttribute("data-next-step", control === next);
     if (marked) control.setAttribute("aria-describedby", "quest-marker-label");
     else control.removeAttribute("aria-describedby");
   }
@@ -1660,7 +1666,8 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
       ?? (!canDepart() ? spots.find(control => control.dataset.campSection === "fire") : null);
     if (spot && spot.dataset.campSection !== state.campSection) return spot;
     return actions.find(control => control.dataset.action === "hubSection" && points.includes(control.dataset.value))
-      ?? primary ?? findAction("worldMap");
+      ?? (points.includes("locationMap") ? findAction("locationMap") : null)
+      ?? primary ?? findAction("worldMap") ?? findAction("locationMap");
   }
   if (scene === "location-map" && points.length && !points.includes(state.selected)) {
     if (points.includes("camp")) return findAction("camp");
@@ -1875,6 +1882,8 @@ function renderScene() {
   elements["map-plot"].hidden = scene === "camp" || scene === "combat";
   elements["camp-spots"].hidden = scene !== "camp" || hub.id !== "camp";
   elements["village-spots"].hidden = scene !== "camp" || hub.id !== "village";
+  elements["regional-world-map"].hidden = scene !== "location-map";
+  elements["village-region-name"].textContent = blackwood.name;
   if (scene === "camp") renderHubSpots();
   let transitionLegend = "";
   if (map === regions.quarry) {
@@ -1913,7 +1922,7 @@ function renderHubSpots() {
   const staminaHint = spots.querySelector('[data-rest-hint="stamina"]');
   staminaHint.hidden = !needsStaminaRest();
   staminaHint.classList.toggle("low", isStaminaCritical());
-  for (const hotspot of spots.querySelectorAll("button")) {
+  for (const hotspot of spots.querySelectorAll("[data-camp-section]")) {
     hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === hubSpotSection());
   }
 }
@@ -1946,7 +1955,7 @@ function render({ showWorldMap = false, showHero = false } = {}) {
 }
 
 elements.scene.addEventListener("click", event => {
-  if (elements.scene.dataset.scene !== "camp" || heroOpen) return;
+  if (elements.scene.dataset.scene !== "camp" || heroOpen || event.target.closest("#village-region-exit")) return;
   const target = event.target.closest(".camp-hotspot")?.querySelector(".camp-spot");
   if (!target || state.campSection === target.dataset.campSection) {
     closeCampSection();
@@ -2103,6 +2112,10 @@ document.addEventListener("click", event => {
   const wasFocused = document.activeElement === target;
   const choosingRoute = action === "select" && elements.details.contains(target);
   if (!performAction(action, value)) return;
+  if (wasFocused && (target === elements["village-region-exit"] || target === elements["regional-world-map"])) {
+    elements[action === "worldMap" ? "map-world" : "map-location"].focus({ preventScroll: true });
+    return;
+  }
   if (wasFocused && !target.isConnected && !pendingExpeditionEvent()) {
     const buttons = [...document.querySelectorAll("button[data-action]:enabled:not([hidden])")];
     const equivalent = buttons.find(button => button.dataset.action === action && button.dataset.value === value);
