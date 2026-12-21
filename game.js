@@ -22,7 +22,10 @@ const RETURN_ENCOUNTER_CHANCE = 0.5;
 const GUARD_BRIBE = 2;
 const GUARD_DETOUR_LIGHT = 1;
 const ROAD_GUARDS = "Дорожные стражники";
-const GUARD_EVENTS = {
+const CACHE_CHANCE = 0.5;
+const CACHE_LIGHT_COST = 1;
+const CACHE_METAL = 3;
+const EXPEDITION_NOTICES = {
   approaching: {
     title: ROAD_GUARDS,
     description: "На обратном пути показались стражники. Они идут вам навстречу и пока вас не заметили."
@@ -30,10 +33,14 @@ const GUARD_EVENTS = {
   noticed: {
     title: "Вас заметили",
     description: "Стражники преградили дорогу к выходу и требуют остановиться."
+  },
+  cache: {
+    title: "Тайник",
+    description: "Среди камней виден спрятанный свёрток. Чтобы достать его, придётся осветить нишу."
   }
 };
 const MAP_MARKER_LABELS = {
-  metal: "Металл", enemy: "Противник", empty: "Пусто", rope: "Трос", crate: "Ящик", amulet: "Амулет"
+  metal: "Металл", enemy: "Противник", empty: "Пусто", rope: "Трос", crate: "Ящик", amulet: "Амулет", cache: "Тайник"
 };
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
@@ -101,6 +108,7 @@ const regions = {
 };
 
 const EXPEDITION_EVENTS = {
+  cache: { cache: true, text: "Вы обнаружили тайник." },
   metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
   forestEnemy: { enemy: "Лесной зверь", openingIntent: "attack", text: "Лесной зверь преграждает путь. Его можно обойти или вступить в бой." },
   quarryEnemy: { enemy: "Бродячий страж", openingIntent: "guard", text: "Бродячий страж заметил вас. Можно вступить в бой или продолжить путь." },
@@ -123,7 +131,7 @@ const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
   "camp-spots", "camp-light-hint", "camp-stamina-hint", "departure-dialog", "departure-warning",
-  "guard-event-dialog", "guard-event-title", "guard-event-description",
+  "expedition-event-dialog", "expedition-event-title", "expedition-event-description",
   "nav-camp", "nav-hero", "map-world", "map-location", "fullscreen-button",
   "journal-panel", "quest-list", "completed-quest-list",
   "quests-current-tab", "quests-current-panel", "quests-current-empty",
@@ -218,7 +226,8 @@ function createExpedition(game, legacy = false) {
     const available = Object.keys(map.points).filter(point =>
       point !== map.exit && point !== game.crateLocation && !Object.hasOwn(events, point)
     );
-    for (const event of ["metal", enemy]) {
+    const resourceEvent = Math.random() < CACHE_CHANCE ? "cache" : "metal";
+    for (const event of [resourceEvent, enemy]) {
       const [point] = available.splice(Math.floor(Math.random() * available.length), 1);
       if (point) events[point] = event;
     }
@@ -228,15 +237,27 @@ function createExpedition(game, legacy = false) {
   const seenEvent = legacy && (Boolean(game.battle) || game.cargo > 0 || game.carriedRope ||
     game.amulet === "carried" || game.crateLocation === "carried" ||
     [...game.explored].some(point => Object.hasOwn(events, point) || point === game.crateLocation));
-  return { events, visited, seenEvent, returnChecked: false, guards: null, acknowledgedGuards: null };
+  return { events, visited, seenEvent, returnChecked: false, guards: null, acknowledgedGuards: null, acknowledgedCache: false };
 }
 
 function guardsBlocking() {
   return Boolean(state.expedition?.guards);
 }
 
-function guardEventPending() {
-  return guardsBlocking() && state.expedition.guards !== state.expedition.acknowledgedGuards;
+function cacheAwaitingChoice() {
+  return !state.battle && state.explored.has(state.point) && !state.resolved.has(state.point) &&
+    eventAt(state, state.point)?.cache === true;
+}
+
+function expeditionDecisionRequired() {
+  return guardsBlocking() || cacheAwaitingChoice();
+}
+
+function pendingExpeditionEvent() {
+  const trip = state.expedition;
+  if (!trip) return null;
+  if (trip.guards && trip.guards !== trip.acknowledgedGuards) return trip.guards;
+  return !trip.acknowledgedCache && cacheAwaitingChoice() ? "cache" : null;
 }
 
 function checkReturnEncounter(point, map) {
@@ -370,7 +391,7 @@ function failTrip(reason) {
 
 function moveTo(to, previousResult = "") {
   const map = currentMap();
-  if (!map || state.battle || guardsBlocking()) return;
+  if (!map || state.battle || expeditionDecisionRequired()) return;
   const edge = links(state.point, map).find(path => path.to === to);
   if (!edge || state.light < edge.light || routeBlocked(edge.kind)) return;
   if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
@@ -411,6 +432,18 @@ function explorePoint() {
     log(crate ? "Вы нашли квестовый ящик." : event?.text ?? "Вы осмотрели точку. Здесь ничего не произошло.");
   } else {
     log(`Вы осмотрели точку «${map.points[state.point].name}».`);
+  }
+}
+
+function resolveCache(search) {
+  if (!cacheAwaitingChoice() || pendingExpeditionEvent() || (search && state.light <= CACHE_LIGHT_COST)) return;
+  state.resolved.add(state.point);
+  if (search) {
+    state.light -= CACHE_LIGHT_COST;
+    state.cargo += CACHE_METAL;
+    log(`Тайник обыскан. Металл +${CACHE_METAL}, свет −${CACHE_LIGHT_COST}.`);
+  } else {
+    log("Вы прошли мимо тайника.");
   }
 }
 
@@ -703,7 +736,7 @@ function useOil() {
 }
 
 function select(value) {
-  if (state.battle || guardsBlocking()) return;
+  if (state.battle || expeditionDecisionRequired()) return;
   const options = state.view === "location-map" ? regions : currentMap()?.points;
   if (options && Object.hasOwn(options, value)) state.selected = value;
 }
@@ -712,6 +745,8 @@ const actions = {
   select,
   move: moveTo,
   explore: explorePoint,
+  searchCache: () => resolveCache(true),
+  skipCache: () => resolveCache(false),
   clear: clearRubble,
   collect,
   takeAmulet,
@@ -1047,6 +1082,23 @@ function describeLocationMap() {
   };
 }
 
+function describeCache() {
+  const { light: back } = routeToExit();
+  const canSearch = state.light > CACHE_LIGHT_COST;
+  const note = !canSearch ? "После обыска фонарь погаснет"
+    : state.light - CACHE_LIGHT_COST < back ? "Света может не хватить на обратный путь" : "";
+  return {
+    label: "Находка", title: EXPEDITION_NOTICES.cache.title, notice: "cache",
+    rows: [["До выхода", lightAmount(back)]],
+    buttons: [
+      button("Обыскать тайник", "searchCache", {
+        detail: resourceCost("light", lightAmount(CACHE_LIGHT_COST)), primary: true, disabled: !canSearch, note
+      }),
+      button("Пройти мимо", "skipCache")
+    ]
+  };
+}
+
 function describeGuards() {
   const noticed = state.expedition.guards === "noticed";
   const buttons = [button("Вступить в бой", "fightGuards")];
@@ -1245,7 +1297,7 @@ function renderHeroDetails() {
 
 function renderDetails() {
   const body = elements["details-body"];
-  if (guardEventPending()) {
+  if (pendingExpeditionEvent()) {
     const map = currentMap();
     const { light } = routeToExit(map);
     body.innerHTML = `<header class="details-heading">
@@ -1288,6 +1340,7 @@ function renderDetails() {
   let details;
   if (state.battle) details = describeBattle();
   else if (guardsBlocking()) details = describeGuards();
+  else if (cacheAwaitingChoice()) details = describeCache();
   else if (inCamp) details = describeCamp();
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
@@ -1307,13 +1360,13 @@ function renderDetails() {
   if (state.equipment && (state.view === "location-map" || state.view === "region")) {
     details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
   }
-  if (carryingCrate()) {
+  if (carryingCrate() && !cacheAwaitingChoice()) {
     details.rows.push(["Ящик", `Переходы +${CRATE_TRAVEL_LIGHT} свет`]);
     details.buttons.push(button("Оставить ящик", "leaveCrate"));
   }
   const description = details.text ? `<p class="description">${details.text}</p>` : "";
-  const feedback = details.notice ? `<div class="guard-notice" data-stage="${details.notice}">
-      <span class="guard-event-icon" aria-hidden="true"></span><p>${GUARD_EVENTS[details.notice].description}</p>
+  const feedback = details.notice ? `<div class="expedition-notice" data-stage="${details.notice}">
+      <span class="expedition-event-icon" aria-hidden="true"></span><p>${EXPEDITION_NOTICES[details.notice].description}</p>
     </div>` : result;
   show(`${details.preview ? `<div class="region-preview" data-region="${details.preview}" aria-hidden="true"></div>` : ""}
     <header class="details-heading">
@@ -1325,7 +1378,7 @@ function renderDetails() {
     ${details.feature ? "" : description}
     </header>
     ${details.feature ? `${details.feature}${description}` : ""}
-    ${details.notice ? "" : `<ul class="status-list">${details.rows.map(statusRow).join("")}</ul>`}
+    ${!details.notice || details.notice === "cache" ? `<ul class="status-list">${details.rows.map(statusRow).join("")}</ul>` : ""}
     ${feedback}
     <div class="actions">${details.buttons.join("")}${renderOilAction()}</div>
     ${details.directions?.length ? `<section class="next-routes" aria-label="Идти дальше">
@@ -1452,7 +1505,7 @@ function questHintPoints(target) {
   }
   if (scene === "prologue") return target.sites?.prologue ?? [];
   if (scene === "region") {
-    if (guardsBlocking()) return [];
+    if (expeditionDecisionRequired()) return [];
     if (target.explore) {
       return [...state.explored].filter(id => {
         const event = eventAt(state, id);
@@ -1488,7 +1541,7 @@ function renderQuestHints(target = trackedQuest()?.target) {
 }
 
 function nextStepControl(points, actions, pins, spots, workshopAction) {
-  if (guardsBlocking()) return null;
+  if (expeditionDecisionRequired()) return null;
   if (workshopAction) return workshopAction;
   const scene = elements.scene.dataset.scene;
   const findAction = (action, value) => actions.find(control =>
@@ -1579,6 +1632,7 @@ function expeditionMarker(point) {
   if (state.resolved.has(point)) return event?.amulet && !state.amulet ? "amulet" : "empty";
   if (event?.rope) return "rope";
   if (event?.enemy) return "enemy";
+  if (event?.cache) return "cache";
   return event?.metal ? "metal" : "empty";
 }
 
@@ -1591,7 +1645,7 @@ function renderGuardMarker(position, atPoint = false) {
 function renderExpeditionLegend(map) {
   const kinds = new Set(Object.keys(map.points).map(expeditionMarker));
   const keys = [
-    ["metal", "Металл"], ["enemy", "Противник"], ["empty", "Пустая точка"]
+    ["metal", "Металл"], ["enemy", "Противник"], ["empty", "Пустая точка"], ["cache", "Тайник"]
   ].filter(([kind]) => kinds.has(kind));
   const questItem = ["rope", "crate", "amulet"].find(kind => kinds.has(kind));
   if (questItem) keys.push([questItem, "Предмет задания"]);
@@ -1603,6 +1657,7 @@ function renderPins(map) {
   const neighbors = links(state.point, map);
   const expedition = map !== prologue;
   const guardRoute = expedition && guardsBlocking() ? routeToExit(map) : null;
+  const decisionRequired = expeditionDecisionRequired();
   const pins = Object.entries(map.points).map(([id, point]) => {
     const current = id === state.point;
     const available = neighbors.some(edge =>
@@ -1619,7 +1674,7 @@ function renderPins(map) {
       ? mapSymbol(marker) : `<span class="pin-symbol" aria-hidden="true">${current ? "" : point.icon}</span>`;
     const label = [point.name, current && "вы здесь", markerLabel].filter(Boolean).join(", ");
     return `<button type="button" class="${classes.join(" ")}" style="left:${point.x}%;top:${point.y}%"
-      data-action="select" data-value="${id}"${marker ? ` data-event="${marker}"` : ""} aria-label="${label}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${guardRoute ? " disabled" : ""}>
+      data-action="select" data-value="${id}"${marker ? ` data-event="${marker}"` : ""} aria-label="${label}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${decisionRequired ? " disabled" : ""}>
       ${symbol}
       <span class="pin-name">${point.name}${markerLabel ? `<span class="pin-event">${markerLabel}</span>` : ""}</span>
     </button>`;
@@ -1766,9 +1821,9 @@ function render({ showWorldMap = false, showHero = false } = {}) {
   renderProgressButton();
   const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
   const currentIntent = intent ? `Намерение противника — ${intent.title.toLowerCase()}. ${intent.detail}.` : "";
-  const latest = guardEventPending() ? "" : [state.lastResult, currentIntent].filter(Boolean).join(" ");
+  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, currentIntent].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
-  renderGuardEvent();
+  renderExpeditionEvent();
 }
 
 elements.scene.addEventListener("click", event => {
@@ -1795,7 +1850,7 @@ elements.details.addEventListener("click", event => {
 });
 
 function setHeroOpen(open) {
-  if (guardEventPending()) return;
+  if (pendingExpeditionEvent()) return;
   heroOpen = open;
   selectedHeroSlot = null;
   renderNavigation();
@@ -1850,7 +1905,7 @@ elements["journal-panel"].addEventListener("click", event => {
 });
 
 function performAction(action, value) {
-  if (guardEventPending()) return false;
+  if (pendingExpeditionEvent()) return false;
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
@@ -1862,31 +1917,33 @@ function performAction(action, value) {
   return true;
 }
 
-const guardEventDialog = elements["guard-event-dialog"];
+const expeditionEventDialog = elements["expedition-event-dialog"];
 
-function renderGuardEvent() {
-  if (!guardEventPending()) {
-    if (guardEventDialog.open) guardEventDialog.close();
+function renderExpeditionEvent() {
+  const stage = pendingExpeditionEvent();
+  if (!stage) {
+    if (expeditionEventDialog.open) expeditionEventDialog.close();
     return;
   }
   if (progressUI["progress-dialog"].open) return;
 
-  const stage = state.expedition.guards;
-  const { title, description } = GUARD_EVENTS[stage];
-  guardEventDialog.dataset.stage = stage;
-  elements["guard-event-title"].textContent = title;
-  elements["guard-event-description"].textContent = description;
-  if (!guardEventDialog.open) guardEventDialog.showModal();
+  const { title, description } = EXPEDITION_NOTICES[stage];
+  expeditionEventDialog.dataset.stage = stage;
+  elements["expedition-event-title"].textContent = title;
+  elements["expedition-event-description"].textContent = description;
+  if (!expeditionEventDialog.open) expeditionEventDialog.showModal();
 }
 
-progressUI["progress-dialog"].addEventListener("close", renderGuardEvent);
-guardEventDialog.addEventListener("cancel", event => event.preventDefault());
-guardEventDialog.addEventListener("close", renderGuardEvent);
-guardEventDialog.addEventListener("submit", event => {
+progressUI["progress-dialog"].addEventListener("close", renderExpeditionEvent);
+expeditionEventDialog.addEventListener("cancel", event => event.preventDefault());
+expeditionEventDialog.addEventListener("close", renderExpeditionEvent);
+expeditionEventDialog.addEventListener("submit", event => {
   event.preventDefault();
-  if (!guardEventPending()) return;
-  state.expedition.acknowledgedGuards = state.expedition.guards;
-  guardEventDialog.close();
+  const stage = pendingExpeditionEvent();
+  if (!stage) return;
+  if (stage === "cache") state.expedition.acknowledgedCache = true;
+  else state.expedition.acknowledgedGuards = stage;
+  expeditionEventDialog.close();
   saveProgress();
   renderDetails();
   renderQuestHints();
@@ -1924,7 +1981,7 @@ document.addEventListener("click", event => {
   const wasFocused = document.activeElement === target;
   const choosingRoute = action === "select" && elements.details.contains(target);
   if (!performAction(action, value)) return;
-  if (wasFocused && !target.isConnected && !guardEventPending()) {
+  if (wasFocused && !target.isConnected && !pendingExpeditionEvent()) {
     const buttons = [...document.querySelectorAll("button[data-action]:enabled:not([hidden])")];
     const equivalent = buttons.find(button => button.dataset.action === action && button.dataset.value === value);
     const primary = elements.details.querySelector(".action.primary:enabled");
