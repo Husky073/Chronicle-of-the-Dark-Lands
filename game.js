@@ -97,7 +97,8 @@ const worldRegions = [
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
   "scene-tag", "legend", "details", "details-body", "announcement", "encounter",
-  "camp-spots", "camp-light-hint", "departure-dialog", "departure-light", "nav-camp", "nav-hero", "map-world", "map-location",
+  "camp-spots", "camp-light-hint", "camp-stamina-hint", "departure-dialog", "departure-warning",
+  "nav-camp", "nav-hero", "map-world", "map-location",
   "journal-panel", "quest-list", "completed-quest-list",
   "quests-current-tab", "quests-current-panel", "quests-current-empty",
   "quests-completed-tab", "quests-completed-panel", "quests-completed-empty"
@@ -379,6 +380,14 @@ function isLightLow() {
 
 function needsLightRefill() {
   return state.light < state.maxLight;
+}
+
+function needsStaminaRest() {
+  return state.stamina / MAX_STAMINA < 0.8;
+}
+
+function isStaminaCritical() {
+  return state.stamina / MAX_STAMINA < 0.25;
 }
 
 function canDepart() {
@@ -1410,9 +1419,12 @@ function renderScene() {
 }
 
 function renderCampSpots() {
-  const hint = elements["camp-light-hint"];
-  hint.hidden = !needsLightRefill();
-  hint.classList.toggle("low", isLightLow());
+  const lightHint = elements["camp-light-hint"];
+  lightHint.hidden = !needsLightRefill();
+  lightHint.classList.toggle("low", isLightLow());
+  const staminaHint = elements["camp-stamina-hint"];
+  staminaHint.hidden = !needsStaminaRest();
+  staminaHint.classList.toggle("low", isStaminaCritical());
   for (const hotspot of elements["camp-spots"].querySelectorAll("button")) {
     hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === state.campSection);
   }
@@ -1533,6 +1545,17 @@ function performAction(action, value) {
   return true;
 }
 
+function showDepartureWarning() {
+  const light = needsLightRefill()
+    ? `<p>Запас света — <strong>${state.light} / ${state.maxLight}</strong>. Фонаря может не хватить на обратный путь.</p>` : "";
+  const stamina = needsStaminaRest()
+    ? `<p>Запас сил — <strong>${state.stamina} / ${MAX_STAMINA}</strong>. Сил может не хватить в бою.</p>` : "";
+  if (!light && !stamina) return false;
+  elements["departure-warning"].innerHTML = light + stamina;
+  elements["departure-dialog"].showModal();
+  return true;
+}
+
 elements["departure-dialog"].addEventListener("submit", event => {
   event.preventDefault();
   const action = event.submitter?.value;
@@ -1547,12 +1570,7 @@ document.addEventListener("click", event => {
   const target = event.target.closest("button[data-action]");
   if (!target || target.disabled) return;
   const { action, value } = target.dataset;
-  if (action === "enter" && state.view === "location-map" && needsLightRefill()) {
-    const dialog = elements["departure-dialog"];
-    elements["departure-light"].textContent = `${state.light} / ${state.maxLight}`;
-    dialog.showModal();
-    return;
-  }
+  if (action === "enter" && state.view === "location-map" && showDepartureWarning()) return;
   const wasFocused = document.activeElement === target;
   const choosingRoute = action === "select" && elements.details.contains(target);
   if (!performAction(action, value)) return;

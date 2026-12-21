@@ -429,21 +429,28 @@ html { scrollbar-gutter: stable; }
   pointer-events: auto;
 }
 
-.camp-light-hint {
-  --stat-icon-size: clamp(26px, 3vw, 38px);
-  --plate-edge: linear-gradient(#c9a16a, #755235);
+.camp-rest-hints {
   position: absolute;
   top: 50%;
   left: calc(100% + 6px);
+  display: flex;
+  gap: 5px;
   transform: translateY(-50%);
+}
+
+.camp-rest-hint {
+  --stat-icon-size: clamp(26px, 3vw, 38px);
+  --plate-edge: linear-gradient(#c9a16a, #755235);
   box-shadow: 0 3px 12px #090b07ba;
 }
 
-.camp-light-hint.low {
+.camp-rest-hint.low {
   --plate-edge: linear-gradient(var(--danger), #8c4134);
   --plate-surface: linear-gradient(#492a24, #211614);
 }
-.camp-light-hint.low img { filter: hue-rotate(-38deg) saturate(1.4); }
+.camp-rest-hint.low img { filter: hue-rotate(-38deg) saturate(1.4); }
+.camp-stamina-hint img { filter: sepia(1) saturate(1.7); }
+.camp-stamina-hint.low img { filter: sepia(1) saturate(2.5) hue-rotate(-38deg); }
 
 /* The areas and image crops use percentages of the same 4:3 camp art. */
 .camp-hotspot-fire {
@@ -1264,6 +1271,7 @@ html { scrollbar-gutter: stable; }
 .dialog-heading h2 { font: 400 32px/1.05 var(--display); }
 .departure-warning { margin-top: 12px; color: var(--soft); }
 .departure-warning strong { color: var(--gold-bright); }
+.departure-warning p + p { margin-top: 8px; }
 .departure-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
 .departure-actions .action { justify-content: center; text-align: center; }
 .progress-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
