@@ -139,6 +139,9 @@ h1, h2, p { margin: 0; }
   color: #e5a24f;
   clip-path: polygon(50% 1%, 57% 24%, 68% 12%, 64% 36%, 78% 29%, 75% 57%, 65% 73%, 90% 86%, 86% 96%, 52% 84%, 17% 96%, 10% 87%, 37% 73%, 25% 60%, 28% 34%, 39% 47%, 38% 25%);
 }
+.nav-icon-village, .atlas-icon.village {
+  clip-path: polygon(0 41%, 50% 4%, 100% 41%, 86% 41%, 86% 92%, 60% 92%, 60% 65%, 40% 65%, 40% 92%, 14% 92%, 14% 41%);
+}
 .nav-icon-hero {
   clip-path: polygon(13% 38%, 25% 17%, 45% 6%, 55% 6%, 76% 17%, 87% 38%, 87% 86%, 67% 81%, 67% 54%, 55% 51%, 55% 93%, 45% 93%, 45% 51%, 33% 54%, 33% 81%, 13% 86%);
 }
@@ -511,6 +514,83 @@ h1, h2, p { margin: 0; }
   background: linear-gradient(#503b24, #282119);
   box-shadow: inset 0 0 0 2px #ecc07f45, 0 0 18px #d9903f5c;
   color: #fff1d1;
+}
+
+.village-spots {
+  --village-art: url("assets/village-panorama.png");
+  background-image: var(--village-art);
+}
+.village-spots[data-upgraded="true"]::before {
+  background: radial-gradient(ellipse 13% 13% at 78% 37%, #f7b55a29, transparent);
+}
+.village-spot-highlight {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1px #ffdeb0) drop-shadow(0 0 2px #ffc46b) drop-shadow(0 0 5px #e8a148);
+  transition: opacity .15s ease-out;
+}
+.village-spot-highlight::before {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--spot-area);
+  background: linear-gradient(#ffc47a1c, #ffc47a0e), var(--village-art) center / cover;
+  content: "";
+}
+.camp-hotspot:has(.camp-spot:is(:focus-visible, [aria-pressed="true"])) .village-spot-highlight { opacity: 1; }
+@media (hover: hover) {
+  .camp-hotspot:hover .village-spot-highlight { opacity: .82; }
+}
+
+.village-hotspot-tavern {
+  --spot-x: 44.3%;
+  --spot-y: 53%;
+  --spot-area: polygon(
+    24.7% 34.3%, 27.4% 29.7%, 30.2% 24.9%, 31.4% 24.4%, 31.4% 20.8%, 33.2% 20.0%,
+    34.9% 20.3%, 35.0% 23.1%, 38.7% 22.0%, 42.7% 21.1%, 44.6% 20.0%, 45.2% 20.9%,
+    47.9% 25.8%, 50.2% 25.9%, 53.0% 30.9%, 53.7% 32.5%, 52.3% 32.8%, 50.6% 32.5%,
+    51.1% 33.7%, 53.5% 33.9%, 55.2% 33.6%, 55.4% 34.3%, 53.9% 35.0%, 54.7% 35.7%,
+    54.6% 39.8%, 53.6% 41.0%, 52.9% 41.4%, 51.2% 40.6%, 50.8% 39.9%, 50.8% 43.1%,
+    51.3% 45.6%, 53.0% 46.1%, 53.8% 48.1%, 53.8% 49.6%, 50.9% 49.8%, 49.2% 50.5%,
+    42.3% 50.6%, 40.6% 50.7%, 38.6% 50.6%, 37.2% 49.5%, 35.6% 49.4%, 34.5% 49.2%,
+    32.5% 49.2%, 29.7% 49.0%, 26.9% 47.9%, 26.2% 45.7%, 26.5% 43.2%, 26.2% 37.3%,
+    25.8% 34.6%
+  );
+}
+
+.village-hotspot-craft {
+  --spot-x: 18.1%;
+  --spot-y: 79.3%;
+  --spot-area: polygon(
+    2.3% 59.2%, 7.7% 50.2%, 9.5% 48.8%, 11.0% 49.4%, 22.4% 52.0%, 26.4% 55.9%,
+    30.0% 59.7%, 28.1% 60.4%, 27.9% 66.9%, 29.4% 68.0%, 30.6% 74.2%, 29.4% 75.1%,
+    25.9% 74.9%, 24.1% 76.2%, 20.0% 77.9%, 14.3% 79.1%, 11.4% 76.2%, 7.9% 76.5%,
+    6.4% 74.3%, 5.8% 70.1%, 5.7% 65.7%, 4.1% 65.2%, 4.1% 59.8%
+  );
+}
+
+.village-hotspot-forge {
+  --spot-x: 79.6%;
+  --spot-y: 77%;
+  --spot-area: polygon(
+    67.9% 58.6%, 71.4% 53.6%, 75.1% 49.7%, 84.7% 48.4%, 85.1% 42.1%, 88.7% 41.3%,
+    90.7% 42.4%, 91.0% 48.1%, 93.9% 47.4%, 98.7% 58.2%, 97.7% 60.3%, 97.4% 66.1%,
+    96.5% 69.7%, 94.2% 74.4%, 91.4% 75.0%, 89.8% 74.2%, 86.2% 75.7%, 83.7% 74.7%,
+    79.5% 75.3%, 73.6% 76.0%, 71.1% 75.0%, 68.6% 73.3%, 66.9% 72.0%, 67.4% 69.1%,
+    68.8% 68.5%, 69.3% 60.0%
+  );
+}
+
+.village-hotspot-alchemist {
+  --spot-x: 78.3%;
+  --spot-y: 44%;
+  --spot-area: polygon(
+    66.7% 32.6%, 70.7% 27.2%, 82.0% 26.5%, 82.0% 24.3%, 83.9% 23.9%, 85.2% 24.6%,
+    85.1% 27.7%, 87.6% 32.8%, 85.7% 33.1%, 85.2% 38.1%, 83.4% 41.6%, 79.1% 42.4%,
+    77.4% 41.8%, 73.8% 42.1%, 71.1% 41.3%, 67.2% 41.3%, 67.4% 38.3%, 67.5% 34.2%
+  );
 }
 
 .scene[data-scene="combat"] .scene-content::before {
@@ -1175,6 +1255,17 @@ h1, h2, p { margin: 0; }
 .camp-upgrade.installed .upgrade-status { color: var(--green); }
 .camp-upgrade .action { grid-column: 1 / -1; }
 .camp-upgrade ~ :is(.status-list, .actions):not(:empty) { margin-top: 14px; }
+.village-quest {
+  padding: 12px 13px;
+  border: 1px solid #695239;
+  border-radius: 4px;
+  background: linear-gradient(140deg, #33281b, #231e17);
+  color: var(--soft);
+  font-size: 13px;
+}
+.village-quest h4 { margin: 0 0 5px; color: var(--text); font: 400 22px/1.15 var(--display); }
+.village-quest p + p { margin-top: 5px; }
+.village-quest .quest-status.completed { color: var(--green); }
 .next-routes { display: grid; gap: 6px; margin: 3px 0 13px; }
 .next-routes h3 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
 .next-routes .action { min-height: 34px; padding-block: 5px; }
@@ -1670,5 +1761,5 @@ h1, h2, p { margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin, .action, .camp-hotspot::before { transition: none; }
+  .pin, .action, .camp-hotspot::before, .village-spot-highlight { transition: none; }
 }
