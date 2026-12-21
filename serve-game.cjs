@@ -9,7 +9,7 @@ const { promisify } = require("node:util");
 const run = promisify(execFile);
 const WORKSPACE = __dirname;
 const HOST = "127.0.0.1";
-const PORTS = { dev: 5173, prod: 4173 };
+const PORTS = { dev: 5173, prod: 4173, portable: 4273 };
 const PROD_REF = "refs/chronicle/prod-main";
 const PROD_SOURCE = "+refs/heads/prod:" + PROD_REF;
 const APP_ID = "chronicle-of-the-dark-lands";
@@ -59,6 +59,11 @@ async function devBuild() {
   return { revision, version: await versionAt(revision), dirty: Boolean(status.trim()) };
 }
 
+async function releaseAt(ref) {
+  const revision = (await git(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"])).trim();
+  return { revision, version: await versionAt(revision) };
+}
+
 async function prodBuild() {
   let offline = false;
   try {
@@ -67,8 +72,16 @@ async function prodBuild() {
     offline = true;
     console.warn("Не удалось проверить обновления PROD на GitHub.");
   }
-  const revision = (await git(["rev-parse", "--verify", PROD_REF + "^{commit}"])).trim();
-  return { revision, version: await versionAt(revision), offline };
+  return { ...await releaseAt(PROD_REF), offline };
+}
+
+async function portableBuild() {
+  const { revision, version } = JSON.parse(await readLocalFile("portable-build.json"));
+  if (typeof version !== "string" || !/^v0\.[0-9]+\.0$/.test(version) ||
+      typeof revision !== "string" || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(revision)) {
+    throw new Error("Не удалось прочитать версию игры из архива.");
+  }
+  return { revision, version };
 }
 
 function gamePage(source, build, mode) {
@@ -129,6 +142,13 @@ function start(mode, noOpen) {
     return fetching;
   }
 
+  const builds = { dev: devBuild, prod: currentProdBuild, portable: portableBuild };
+  const unavailable = {
+    dev: "Не удалось открыть DEV. Запустите лаунчер из рабочей папки игры с доступом к Git.",
+    prod: "Не удалось открыть PROD. Проверьте доступ к origin/prod и обновите страницу.",
+    portable: "Не удалось открыть игру. Распакуйте весь архив и снова запустите Chronicle.exe."
+  };
+
   function ready() {
     console.log(mode.toUpperCase() + " · " + url.href);
     if (!noOpen) showBrowser(url.href);
@@ -154,16 +174,13 @@ function start(mode, noOpen) {
     if (pathname === "/favicon.ico") return reply(204, "");
     if (pathname === "/" || pathname === "/index.html") {
       try {
-        const build = mode === "prod" ? await currentProdBuild() : await devBuild();
+        const build = await builds[mode]();
         const source = mode === "prod"
           ? await readPublishedFile(build.revision, "index.html") : await readLocalFile("index.html");
         if (mode === "prod") revisions.add(build.revision);
         return reply(200, gamePage(source.toString("utf8"), build, mode), PAGE_TYPE);
       } catch {
-        const cause = mode === "prod"
-          ? "Не удалось открыть PROD. Проверьте доступ к origin/prod и обновите страницу."
-          : "Не удалось открыть DEV. Запустите лаунчер из рабочей папки игры с доступом к Git.";
-        return reply(503, cause);
+        return reply(503, unavailable[mode]);
       }
     }
 
@@ -207,10 +224,14 @@ function start(mode, noOpen) {
   server.listen(PORTS[mode], HOST, ready);
 }
 
-const [mode, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(PORTS, mode) || args.some(arg => arg !== "--no-open")) {
-  console.error("Использование: node serve-game.cjs dev|prod [--no-open]");
-  process.exitCode = 1;
-} else {
-  start(mode, args.includes("--no-open"));
+if (require.main === module) {
+  const [mode, ...args] = process.argv.slice(2);
+  if (!Object.hasOwn(PORTS, mode) || args.some(arg => arg !== "--no-open")) {
+    console.error("Использование: node serve-game.cjs dev|prod|portable [--no-open]");
+    process.exitCode = 1;
+  } else {
+    start(mode, args.includes("--no-open"));
+  }
 }
+
+module.exports = { releaseAt };
