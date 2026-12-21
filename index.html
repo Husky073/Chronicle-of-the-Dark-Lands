@@ -105,6 +105,20 @@
       <span class="sr-only" id="quest-marker-label">Цель выбранного задания</span>
     </main>
   </div>
+  <dialog class="game-dialog guard-event-dialog" id="guard-event-dialog" closedby="none" aria-labelledby="guard-event-title" aria-describedby="guard-event-description">
+    <header class="guard-event-heading">
+      <span class="guard-event-icon" aria-hidden="true"></span>
+      <div>
+        <div class="kicker">Событие</div>
+        <h2 id="guard-event-title"></h2>
+      </div>
+    </header>
+    <p class="guard-event-description" id="guard-event-description"></p>
+    <form class="guard-event-confirmation" method="dialog">
+      <button class="action primary" type="submit" autofocus>ОК</button>
+    </form>
+  </dialog>
+
   <dialog class="game-dialog" id="departure-dialog" aria-labelledby="departure-title" aria-describedby="departure-warning">
     <div class="dialog-heading">
       <h2 id="departure-title">Подготовка к вылазке</h2>
