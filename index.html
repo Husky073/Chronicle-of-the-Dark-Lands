@@ -98,6 +98,14 @@
                 <span class="camp-spot-area" aria-hidden="true"></span>
                 <button class="camp-spot" type="button" data-camp-section="alchemist" aria-controls="details" aria-pressed="false">Алхимик</button>
               </div>
+              <button class="village-region-exit" id="village-region-exit" type="button" data-action="locationMap" data-value="" aria-controls="scene">
+                <span class="village-spot-highlight" aria-hidden="true"></span>
+                <span class="camp-spot-area" aria-hidden="true"></span>
+                <span class="camp-spot village-region-label">
+                  <span class="atlas-icon forest" aria-hidden="true"></span>
+                  <span id="village-region-name"></span>
+                </span>
+              </button>
             </div>
             <div class="map-plot" id="map-plot">
               <canvas class="routes" id="routes" aria-hidden="true"></canvas>
@@ -105,6 +113,10 @@
             </div>
             <div class="scene-tag" id="scene-tag"></div>
             <div class="scene-compass" aria-hidden="true"><span>С</span><span></span></div>
+            <button class="regional-world-map" id="regional-world-map" type="button" data-action="worldMap" data-value="" aria-controls="scene" hidden>
+              <span class="wind-rose" aria-hidden="true"></span>
+              <span class="regional-world-map-label">Карта мира</span>
+            </button>
             <div class="legend" id="legend"></div>
             <div class="encounter" id="encounter" hidden></div>
           </div>
