@@ -6,6 +6,14 @@ const progressUI = Object.fromEntries([
   "progress-reset"
 ].map(id => [id, document.getElementById(id)]));
 
+const EDITABLE_RESOURCES = ["metal", "cargo", "health", "light", "stamina"];
+const PROGRESS_WARNINGS = {
+  "storage-blocked": "Браузер заблокировал сохранения. Прогресс доступен в этой вкладке.",
+  "save-unreadable": "Сохранение не удалось прочитать. Для этого режима начато новое прохождение.",
+  "save-conflict": "Сохранение обновилось в другой вкладке. Перезагрузите страницу, чтобы продолжить с него.",
+  "save-unavailable": "Автосохранение недоступно. Изменения останутся в этой вкладке."
+};
+
 function renderProgressButton(mode) {
   const developer = mode === "developer";
   const button = progressUI["progress-button"];
@@ -17,10 +25,10 @@ function renderProgressButton(mode) {
 function updateSaveStatus(warning, message = "") {
   const status = progressUI["save-status"];
   status.dataset.warning = Boolean(warning);
-  status.textContent = warning || message || "Автосохранение включено. У каждого режима своё прохождение.";
+  status.textContent = PROGRESS_WARNINGS[warning] || message || "Автосохранение включено. У каждого режима своё прохождение.";
 }
 
-function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, fields, warning }) {
+function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, warning }) {
   const developer = mode === "developer";
   progressUI["mode-player"].setAttribute("aria-pressed", !developer);
   progressUI["mode-developer"].setAttribute("aria-pressed", developer);
@@ -40,7 +48,7 @@ function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, health
   const resources = progressUI["developer-form"];
   resources.hidden = !developer;
   if (developer) {
-    for (const field of fields) resources.elements.namedItem(field).value = game[field];
+    for (const field of EDITABLE_RESOURCES) resources.elements.namedItem(field).value = game[field];
     resources.elements.namedItem("light").max = game.maxLight;
     resources.elements.namedItem("health").min = healthMin;
     resources.elements.namedItem("stamina").max = MAX_STAMINA;
@@ -50,7 +58,7 @@ function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, health
   updateSaveStatus(warning);
 }
 
-function bindProgressControls({ openMenu, switchMode, loadCheckpoint, applyValues, restart }) {
+function bindProgressControls({ openMenu, readMode, switchMode, loadCheckpoint, applyValues, restart }) {
   const dialog = progressUI["progress-dialog"];
   progressUI["progress-button"].addEventListener("click", () => {
     openMenu();
@@ -59,9 +67,26 @@ function bindProgressControls({ openMenu, switchMode, loadCheckpoint, applyValue
   progressUI["progress-close"].addEventListener("click", () => dialog.close());
   progressUI["mode-player"].addEventListener("click", () => switchMode("player"));
   progressUI["mode-developer"].addEventListener("click", () => switchMode("developer"));
-  progressUI["checkpoint-form"].addEventListener("submit", loadCheckpoint);
-  progressUI["developer-form"].addEventListener("submit", applyValues);
-  progressUI["progress-reset"].addEventListener("click", restart);
+  progressUI["checkpoint-form"].addEventListener("submit", event => {
+    event.preventDefault();
+    const key = progressUI["checkpoint-select"].value;
+    if (!key) return;
+    if (key === "latest" && readMode() === "player" &&
+        !window.confirm("Вернуться к последней контрольной точке? Прогресс после неё будет сброшен.")) return;
+    if (loadCheckpoint(key)) dialog.close();
+  });
+  progressUI["developer-form"].addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (readMode() !== "developer" || !form.checkValidity()) return;
+    const values = Object.fromEntries(EDITABLE_RESOURCES.map(field => [field, form.elements.namedItem(field).valueAsNumber]));
+    applyValues(values);
+  });
+  progressUI["progress-reset"].addEventListener("click", () => {
+    if (!window.confirm("Начать заново в текущем режиме? Его прогресс и последняя контрольная точка будут сброшены.")) return;
+    restart();
+    dialog.close();
+  });
 }
 
 function renderExpeditionDialog(elements, stage, notice) {

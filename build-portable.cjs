@@ -12,7 +12,7 @@ const run = promisify(execFile);
 const TITLE = "Chronicle-of-the-Dark-Lands";
 const LAUNCHER = "Chronicle.exe";
 const WORKSPACE = __dirname;
-const GAME_FILES = ["index.html", "styles.css", "progress.js", "game.js", "assets"];
+const GAME_FILES = ["index.html", "styles.css", "game.js", "assets"];
 
 const DOWNLOADS_REPO = "Husky073/Chronicle-of-the-Dark-Lands-Downloads";
 const DOWNLOAD_NAME = "Chronicle-Windows-x64.zip";
@@ -81,8 +81,10 @@ async function buildPortable(publish) {
     const sourceArchive = path.join(temporary, "source.tar");
     const zip = path.join(temporary, outputName);
     await mkdir(runtime, { recursive: true });
-    const { stdout: sourceDirectory } = await run("git", ["ls-tree", "--name-only", build.revision, "--", "src"], { cwd: WORKSPACE });
-    const gameFiles = sourceDirectory.trim() ? [...GAME_FILES, "src"] : GAME_FILES;
+    const { stdout: optionalPaths } = await run("git", [
+      "ls-tree", "--name-only", build.revision, "--", "src", "progress.js"
+    ], { cwd: WORKSPACE });
+    const gameFiles = [...GAME_FILES, ...optionalPaths.trim().split(/\r?\n/).filter(Boolean)];
     await run("git", ["archive", "--format=tar", "-o", sourceArchive, build.revision, ...gameFiles], { cwd: WORKSPACE });
     await run("tar.exe", ["-xf", sourceArchive, "-C", game]);
     await run(compiler, [
