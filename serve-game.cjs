@@ -27,7 +27,26 @@ const FILES = {
 const PAGE_TYPE = "text/html; charset=utf-8";
 const NO_CACHE = "no-store";
 const RELEASE_CACHE = "public, max-age=31536000, immutable";
-const BADGE_STYLE = '<style>.chronicle-build{position:fixed;z-index:60;bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));max-width:calc(100vw - 16px);padding:4px 8px;border:1px solid #9a805a;border-radius:4px;background:#201a14ed;color:#f1dfbb;font:600 11px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;pointer-events:none}.chronicle-build[data-mode="dev"],.chronicle-build[data-offline]{border-color:#c99755;color:#f8ce88}</style>';
+const BADGE_STYLE = `<style>
+  .chronicle-build {
+    position: fixed; z-index: 60;
+    bottom: max(8px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left));
+    max-width: calc(100vw - 16px); padding: 4px 8px;
+    border: 1px solid var(--edge, #9a805a); border-radius: var(--radius, 4px);
+    background: #201a14ed; color: var(--text, #f1dfbb);
+    font: 700 var(--type-caption, .75rem)/1.35 var(--font-ui, Georgia, serif);
+    overflow-wrap: anywhere; pointer-events: none;
+  }
+  .chronicle-build[data-mode="dev"], .chronicle-build[data-offline] {
+    border-color: #c99755; color: var(--gold-bright, #f8ce88);
+  }
+  @media (max-width: 740px), (max-height: 500px) {
+    .chronicle-build {
+      position: static; align-self: flex-start;
+      margin: 8px 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+  }
+</style>`;
 
 async function git(args, encoding = "utf8") {
   const { stdout } = await run("git", args, {
