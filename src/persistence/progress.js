@@ -18,10 +18,11 @@
     let mode = "player";
 
     function readSlot(key) {
-      const record = { slot: null, recovery: null, storageWarning: null, backup: null };
+      const record = { slot: null, recovery: null, storageWarning: null, backup: null, reloadFailed: false };
       let raw;
       try {
         raw = storage.readSlot(key);
+        storage.acceptSlot(key, raw);
       } catch {
         record.storageWarning = "storage-blocked";
         return record;
@@ -50,6 +51,7 @@
       const current = snapshotGame(game);
       slot.current = current;
       if (captureCamp && current.view === "camp") slot.checkpoint = campCheckpoint(current);
+      if (active.storageWarning === "save-conflict") return;
 
       try {
         if (storage.writeSlot(mode, JSON.stringify(slot), { backup })) {
@@ -58,9 +60,40 @@
         } else {
           active.storageWarning = "save-conflict";
         }
-      } catch {
-        active.storageWarning = "save-unavailable";
+      } catch (error) {
+        active.storageWarning = error?.name === "SecurityError" ? "storage-blocked" : "save-unavailable";
       }
+    }
+
+    function reloadActive() {
+      const active = records[mode];
+      if (active.storageWarning !== "save-conflict") return null;
+      let raw;
+      try {
+        raw = storage.readSlot(mode);
+      } catch {
+        active.reloadFailed = true;
+        return null;
+      }
+
+      const { slot, recovery } = restoreSaveSlot(raw);
+      if (!slot || recovery) {
+        active.reloadFailed = true;
+        return null;
+      }
+      const game = restoreGame(slot.current);
+      if (!game) {
+        active.reloadFailed = true;
+        return null;
+      }
+
+      storage.acceptSlot(mode, raw);
+      active.slot = slot;
+      active.storageWarning = null;
+      active.recovery = null;
+      active.backup = null;
+      active.reloadFailed = false;
+      return game;
     }
 
     function restoreRun() {
@@ -107,6 +140,8 @@
       get mode() { return mode; },
       get warning() { return records[mode].storageWarning ?? records[mode].recovery; },
       get checkpointLabel() { return describeCheckpointLabel(records[mode].slot.checkpoint); },
+      get reloadFailed() { return records[mode].reloadFailed; },
+      reloadActive,
       restoreRun,
       save,
       switchMode,

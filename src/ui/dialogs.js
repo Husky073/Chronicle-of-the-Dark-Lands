@@ -9,7 +9,7 @@
   const progressUI = Object.fromEntries([
     "progress-button", "progress-dialog", "progress-close", "mode-player", "mode-developer",
     "save-status", "checkpoint-form", "checkpoint-select", "checkpoint-load", "developer-form",
-    "progress-reset"
+    "progress-reset", "save-notice", "save-notice-message", "save-reload"
   ].map(id => [id, document.getElementById(id)]));
 
   const EDITABLE_RESOURCES = ["metal", "cargo", "health", "light", "stamina"];
@@ -18,8 +18,10 @@
     "save-unreadable": "Сохранение этого режима повреждено. Начато новое прохождение.",
     "checkpoint-recovered": "Текущее сохранение повреждено. Игра продолжена с последней контрольной точки.",
     "checkpoint-unreadable": "Последняя контрольная точка повреждена. Текущее прохождение загружено.",
-    "save-conflict": "Сохранение обновилось в другой вкладке. Перезагрузите страницу, чтобы продолжить с него.",
-    "save-unavailable": "Автосохранение недоступно. Изменения останутся в этой вкладке."
+    "save-conflict": "Сохранение обновилось в другой вкладке. Изменения пока остаются в этой вкладке.",
+    "save-unavailable": "Автосохранение недоступно. Изменения останутся в этой вкладке.",
+    "patrol-cargo-required": "Для боя с патрулём нужен металл на руках или переносимый ящик.",
+    "invalid-developer-values": "Эти значения несовместимы с текущим прохождением."
   };
 
   function renderProgressButton(mode) {
@@ -34,6 +36,23 @@
     const status = progressUI["save-status"];
     status.dataset.warning = Boolean(warning);
     status.textContent = PROGRESS_WARNINGS[warning] || message || "Автосохранение включено. У каждого режима своё прохождение.";
+  }
+
+  function renderSaveNotice({ mode, warning, reloadFailed }) {
+    const message = PROGRESS_WARNINGS[warning];
+    progressUI["save-notice"].hidden = !message;
+    progressUI["save-reload"].hidden = warning !== "save-conflict";
+    const label = mode === "developer" ? "Разработчик" : "Игрок";
+    const detail = reloadFailed ? " Не удалось загрузить актуальное прохождение." : "";
+    const text = message ? `${label}. ${message}${detail}` : "";
+    const status = progressUI["save-notice-message"];
+    if (status.textContent !== text) status.textContent = text;
+  }
+
+  function bindSaveNotice(reload) {
+    progressUI["save-reload"].addEventListener("click", () => {
+      if (window.confirm("Загрузить актуальное прохождение? Несохранённые действия в этой вкладке будут потеряны.")) reload();
+    });
   }
 
   function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, warning }) {
@@ -152,6 +171,8 @@
   module.exports = {
     renderProgressButton,
     updateSaveStatus,
+    renderSaveNotice,
+    bindSaveNotice,
     renderProgressDialog,
     bindProgressControls,
     renderExpeditionDialog,

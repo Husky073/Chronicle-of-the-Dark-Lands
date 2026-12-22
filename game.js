@@ -9,14 +9,14 @@ ChronicleModules.start(require => {
   const { executeCommand } = require("./src/core/commands.js");
   const { createGameSession, MAX_STAMINA } = require("./src/core/state.js");
   const {
-    eventAt, ropeQuestActive, CACHE_LIGHT_COST, EXPEDITION_NOTICES, GUARD_BRIBE,
+    eventAt, ropeQuestActive, cacheActionStatus, EXPEDITION_NOTICES, bribeActionStatus,
     canDetourGuards, GUARD_DETOUR_LIGHT, ROAD_GUARDS, pendingExpeditionEvent, guardsBlocking,
     cacheAwaitingChoice, expeditionMarker, expeditionDecisionRequired
   } = require("./src/expedition/events.js");
   const { canDepart, canReturnToHub } = require("./src/expedition/expedition.js");
   const {
     CRATE_METAL, CRATE_TRAVEL_LIGHT, expeditionLoot, CRATE_PICKUP_LIGHT, crateQuestActive,
-    carryingCrate, carriedMetal
+    carryingCrate, carriedMetal, collectActionStatus
   } = require("./src/expedition/loot.js");
   const {
     links, routeBlocked, routeToExit, hookEquipped, isLoadedBridgeReturn, bridgePatrolWaiting,
@@ -30,6 +30,7 @@ ChronicleModules.start(require => {
   } = require("./src/map/view.js");
   const { DEVELOPER_CHECKPOINTS } = require("./src/persistence/checkpoints.js");
   const { createProgressSession } = require("./src/persistence/progress.js");
+  const { validateDeveloperResources } = require("./src/persistence/save.js");
   const { createProgressStorage } = require("./src/persistence/storage.js");
   const { describeQuests, describeObjective } = require("./src/quests/model.js");
   const { hubForRegion, SETTLEMENTS, HUBS, hubSpotSection } = require("./src/settlements/model.js");
@@ -43,7 +44,8 @@ ChronicleModules.start(require => {
   } = require("./src/ui/components.js");
   const {
     renderProgressButton, renderExpeditionDialog, renderProgressDialog, updateSaveStatus,
-    bindExpeditionDialog, bindDepartureDialog, renderDepartureWarning, bindProgressControls
+    bindExpeditionDialog, bindDepartureDialog, renderDepartureWarning, bindProgressControls,
+    bindSaveNotice, renderSaveNotice
   } = require("./src/ui/dialogs.js");
   const {
     renderEquipmentOptions, renderHeroDetails, renderHero, bindHeroControls
@@ -139,9 +141,9 @@ ChronicleModules.start(require => {
       }));
     }
     if (current && !resolved && (event?.metal || rope)) {
-      const cost = state.view === "region" ? 1 : 0;
+      const { allowed, cost } = collectActionStatus(state);
       buttons.push(button(rope ? "Взять трос" : "Собрать металл", "collect", {
-        detail: cost ? resourceCost("light", lightAmount(cost)) : "Металл +1", primary: !crate, disabled: state.light < cost
+        detail: cost ? resourceCost("light", lightAmount(cost)) : "Металл +1", primary: !crate, disabled: !allowed
       }));
     }
     if (current && amulet) {
@@ -236,18 +238,19 @@ ChronicleModules.start(require => {
   }
 
   function describeCache() {
-    const { light: back } = routeToExit(gameSession.run);
-    const canSearch = gameSession.run.light > CACHE_LIGHT_COST;
-    const note = !canSearch ? "После обыска фонарь погаснет"
-      : gameSession.run.light - CACHE_LIGHT_COST < back ? "Света может не хватить на обратный путь" : "";
+    const { run: state } = gameSession;
+    const { light: back } = routeToExit(state);
+    const { allowed, cost, enoughLight } = cacheActionStatus(state, true);
+    const note = !enoughLight ? "После обыска фонарь погаснет"
+      : state.light - cost < back ? "Света может не хватить на обратный путь" : "";
     return {
       label: "Находка", title: EXPEDITION_NOTICES.cache.title, notice: "cache",
       rows: [["До выхода", lightAmount(back)]],
       buttons: [
         button("Обыскать тайник", "searchCache", {
-          detail: resourceCost("light", lightAmount(CACHE_LIGHT_COST)), primary: true, disabled: !canSearch, note
+          detail: resourceCost("light", lightAmount(cost)), primary: true, disabled: !allowed, note
         }),
-        button("Пройти мимо", "skipCache")
+        button("Пройти мимо", "skipCache", { disabled: !cacheActionStatus(state, false).allowed })
       ]
     };
   }
@@ -257,10 +260,10 @@ ChronicleModules.start(require => {
     const noticed = state.expedition.guards === "noticed";
     const buttons = [button("Вступить в бой", "fightGuards")];
     if (noticed) {
-      const canBribe = state.cargo + state.metal >= GUARD_BRIBE;
+      const { allowed, cost, canAfford } = bribeActionStatus(state);
       buttons.unshift(button("Откупиться", "bribeGuards", {
-        detail: resourceCost("metal", `${GUARD_BRIBE} металла`), primary: true, disabled: !canBribe,
-        note: canBribe ? "" : "Недостаточно металла"
+        detail: resourceCost("metal", `${cost} металла`), primary: true, disabled: !allowed,
+        note: canAfford ? "" : "Недостаточно металла"
       }));
     } else {
       buttons.unshift(button("Спрятаться", "hideFromGuards", { primary: true }));
@@ -483,6 +486,7 @@ ChronicleModules.start(require => {
     renderObjective(elements.objective, describeObjective(state));
     renderQuestJournal();
     renderProgressButton(progress.mode);
+    renderSaveNotice(progress);
     const latest = pendingExpeditionEvent(state) ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
     if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
     renderExpeditionEvent();
@@ -525,13 +529,21 @@ ChronicleModules.start(require => {
       return true;
     }
 
+    if (type === "locationMap" && uiState.worldMapOpen && (state.view === "region" || state.view === "location-map")) {
+      if (pendingExpeditionEvent(state)) return false;
+      render();
+      return true;
+    }
+
     const result = executeCommand(state, { type, value });
     if (!result.ok) return false;
     if (result.nextRun) gameSession.replaceRun(result.nextRun);
     progress.save(gameSession.run, result.captureCamp ?? true);
     if (result.quarryStrike) await playQuarryStrike(elements, uiState, result.parry);
-    if (result.closedHubSection) renderClosedHubSection();
-    else {
+    if (result.closedHubSection) {
+      renderClosedHubSection();
+      renderSaveNotice(progress);
+    } else {
       const changingEquipment = type === "equip" || type === "equipAmulet";
       render(changingEquipment ? { showHero: uiState.heroOpen, showWorldMap: uiState.worldMapOpen } : undefined);
     }
@@ -547,6 +559,7 @@ ChronicleModules.start(require => {
     if (!executeCommand(gameSession.run, { type: "acknowledgeEvent" }).ok) return;
     elements["expedition-event-dialog"].close();
     progress.save(gameSession.run);
+    renderSaveNotice(progress);
     renderDetails();
     renderQuestHints();
     const body = elements["details-body"];
@@ -570,7 +583,13 @@ ChronicleModules.start(require => {
   }
 
   function applyDeveloperValues(values) {
-    Object.assign(gameSession.run, values);
+    const game = gameSession.run;
+    const result = validateDeveloperResources(game, values);
+    if (!result.ok) {
+      updateSaveStatus(result.reason);
+      return;
+    }
+    Object.assign(game, values);
     gameSession.run.lastResult = "Ресурсы обновлены в режиме разработчика.";
     progress.save(gameSession.run);
     render();
@@ -595,6 +614,9 @@ ChronicleModules.start(require => {
   });
   bindFullscreenControl(elements);
 
+  bindSaveNotice(() => {
+    if (!showProgressRun(progress.reloadActive())) renderSaveNotice(progress);
+  });
   bindProgressControls({
     openMenu: openProgressMenu,
     readMode: () => progress.mode,

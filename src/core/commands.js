@@ -85,8 +85,19 @@
     acknowledgeEvent: acknowledgeExpeditionEvent
   };
 
-  function executeCommand(game, { type, value }) {
+  const COMMANDS_WITH_TARGET = new Set(["select", "move", "quarryStep", "visitSettlement", "hubSection", "equip"]);
+
+  function executeCommand(game, command) {
+    if (!command || typeof command !== "object" || Array.isArray(command) ||
+        !Object.hasOwn(command, "type") || typeof command.type !== "string" || !command.type) {
+      return { ok: false, reason: "invalid-command" };
+    }
+    const { type, value } = command;
     if (!Object.hasOwn(GAME_COMMANDS, type)) return { ok: false, reason: "unknown-command" };
+    if (value !== undefined && typeof value !== "string") return { ok: false, reason: "invalid-value" };
+    if (COMMANDS_WITH_TARGET.has(type) ? !value : value && type !== "hubSpot") {
+      return { ok: false, reason: "invalid-value" };
+    }
     if (type !== "acknowledgeEvent" && pendingExpeditionEvent(game)) return { ok: false, reason: "pending-event" };
 
     const strike = type === "strike" && isQuarryBattle(game) ? game.battle : null;

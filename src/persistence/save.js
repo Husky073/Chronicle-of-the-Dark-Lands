@@ -41,6 +41,10 @@
     };
   }
 
+  function hasPatrolCargo(game) {
+    return game.crateLocation === "carried" || game.cargo > 0;
+  }
+
   function restoreGame(snapshot) {
     if (!isRecord(snapshot) || !hasId(regions, snapshot.region)) return null;
     if (PROGRESS_FLAGS.some(key => Object.hasOwn(snapshot, key) && typeof snapshot[key] !== "boolean")) return null;
@@ -122,7 +126,7 @@
       battle = { name: ROAD_GUARDS, health, intent, swordStrikes, roadGuards: true };
     } else if (crossing) {
       if (map !== regions.forest || game.point !== "resource" || crossing !== map.exit ||
-          (game.crateLocation !== "carried" && game.cargo <= 0)) return null;
+          !hasPatrolCargo(game)) return null;
       battle = { name: BRIDGE_PATROL_NAME, health, intent, crossing, swordStrikes };
     } else {
       const enemy = eventAt(game, game.point)?.enemy;
@@ -161,5 +165,12 @@
     };
   }
 
-  module.exports = { snapshotGame, restoreGame, restoreSaveSlot };
+  function validateDeveloperResources(game, values) {
+    const candidate = { ...game, ...values };
+    if (candidate.battle?.crossing && !hasPatrolCargo(candidate)) return { ok: false, reason: "patrol-cargo-required" };
+    if (!restoreGame(snapshotGame(candidate))) return { ok: false, reason: "invalid-developer-values" };
+    return { ok: true };
+  }
+
+  module.exports = { snapshotGame, restoreGame, restoreSaveSlot, validateDeveloperResources };
 });

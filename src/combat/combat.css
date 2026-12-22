@@ -63,7 +63,8 @@
   min-height: 100dvh;
 }
 .game-shell:has(.quarry-combat:not([hidden])) > main { container-type: normal; }
-.game-shell:has(.quarry-combat:not([hidden])) :is(.topbar, .playfield) { display: none; }
+.game-shell:has(.quarry-combat:not([hidden])) :is(.topbar-inner, .playfield),
+.game-shell:has(.quarry-combat:not([hidden])) .topbar:not(:has(.save-notice:not([hidden]))) { display: none; }
 
 .quarry-combat {
   --quarry-unit: clamp(76px, min(5.8vw, 10.5dvh), 104px);

@@ -199,3 +199,59 @@ test("recovery detects a newer save written while the backup is being stored", (
   assert.equal(items.get(playerKey), newer);
   assert.equal(items.get(backupKey), damaged);
 });
+
+test("BUG-02 reloads the active snapshot and checkpoint without switching mode or writing", () => {
+  const { items, openTab } = memoryStorage();
+  const first = openTab();
+  const stale = openTab();
+  const village = makeDeveloperCheckpoint("equipped");
+  village.metal = 15;
+  first.save(village, true);
+  const newer = items.get(playerKey);
+  const staleRun = stale.restoreRun();
+  stale.save(staleRun);
+  assert.equal(stale.warning, "save-conflict");
+  items.set(modeKey, "developer");
+
+  const run = stale.reloadActive();
+  assert.equal(run.metal, 15);
+  assert.equal(stale.mode, "player");
+  assert.equal(stale.checkpointLabel, "Деревня");
+  assert.equal(items.get(modeKey), "developer");
+  assert.equal(items.get(playerKey), newer);
+  assert.equal(stale.warning, null);
+  run.metal += 1;
+  stale.save(run);
+  assert.equal(openTab().restoreRun().metal, 16);
+});
+
+test("BUG-02 keeps the local run and conflict lock when the new slot is missing, damaged or unreadable", () => {
+  const { items, openTab, storage } = memoryStorage();
+  const stale = openTab();
+  const first = openTab();
+  const local = stale.restoreRun();
+  local.metal = 2;
+  first.save(makeDeveloperCheckpoint("equipped"), true);
+  stale.save(local);
+  assert.equal(stale.warning, "save-conflict");
+
+  for (const bad of [null, "{", JSON.stringify({ current: {}, checkpoint: { game: snapshotGame(makeDeveloperCheckpoint("equipped")) } })]) {
+    if (bad === null) items.delete(playerKey);
+    else items.set(playerKey, bad);
+    assert.equal(stale.reloadActive(), null);
+    assert.equal(stale.restoreRun().metal, 2);
+    assert.equal(stale.warning, "save-conflict");
+    stale.save(local);
+    assert.equal(items.get(playerKey) ?? null, bad);
+  }
+
+  const read = storage.getItem;
+  storage.getItem = () => { throw new Error("Read failed"); };
+  assert.equal(stale.reloadActive(), null);
+  assert.equal(stale.restoreRun().metal, 2);
+  assert.equal(stale.warning, "save-conflict");
+  storage.getItem = read;
+  items.delete(playerKey);
+  stale.save(local);
+  assert.equal(items.has(playerKey), false);
+});

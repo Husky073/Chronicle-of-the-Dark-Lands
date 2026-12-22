@@ -114,16 +114,24 @@
     }
   }
 
+  function cacheActionStatus(game, search) {
+    const cost = search ? CACHE_LIGHT_COST : 0;
+    const enoughLight = !search || game.light > cost;
+    const allowed = cacheAwaitingChoice(game) && !pendingExpeditionEvent(game) && enoughLight;
+    return { allowed, cost, enoughLight };
+  }
+
   function resolveCache(game, search, random = Math.random) {
-    if (!cacheAwaitingChoice(game) || pendingExpeditionEvent(game) || (search && game.light <= CACHE_LIGHT_COST)) return false;
+    const { allowed, cost } = cacheActionStatus(game, search);
+    if (!allowed) return false;
     game.resolved.add(game.point);
     if (!search) {
       game.lastResult = "Вы прошли мимо тайника.";
       return;
     }
 
-    game.light -= CACHE_LIGHT_COST;
-    const spentLight = `Свет −${CACHE_LIGHT_COST}.`;
+    game.light -= cost;
+    const spentLight = `Свет −${cost}.`;
     const roll = random();
     if (roll < CACHE_METAL_CHANCE) {
       game.cargo += CACHE_METAL;
@@ -177,13 +185,21 @@
     game.lastResult = "Вы вступили в бой с дорожными стражниками.";
   }
 
+  function bribeActionStatus(game) {
+    const cost = GUARD_BRIBE;
+    const canAfford = game.cargo + game.metal >= cost;
+    const allowed = game.expedition?.guards === "noticed" && !pendingExpeditionEvent(game) && canAfford;
+    return { allowed, cost, canAfford };
+  }
+
   function bribeGuards(game) {
-    if (game.expedition?.guards !== "noticed" || game.cargo + game.metal < GUARD_BRIBE) return false;
-    const carried = Math.min(game.cargo, GUARD_BRIBE);
+    const { allowed, cost } = bribeActionStatus(game);
+    if (!allowed) return false;
+    const carried = Math.min(game.cargo, cost);
     game.cargo -= carried;
-    game.metal -= GUARD_BRIBE - carried;
+    game.metal -= cost - carried;
     game.expedition.guards = null;
-    game.lastResult = `Стражники пропустили вас за ${GUARD_BRIBE} металла.`;
+    game.lastResult = `Стражники пропустили вас за ${cost} металла.`;
   }
 
   function canDetourGuards(game) {
@@ -207,11 +223,9 @@
   }
 
   module.exports = {
-    GUARD_BRIBE,
     GUARD_DETOUR_LIGHT,
     ROAD_GUARDS,
     CACHE_CHANCE,
-    CACHE_LIGHT_COST,
     EXPEDITION_NOTICES,
     EXPEDITION_EVENTS,
     ropeQuestActive,
@@ -223,10 +237,12 @@
     pendingExpeditionEvent,
     checkReturnEncounter,
     explorePoint,
+    cacheActionStatus,
     resolveCache,
     startFight,
     hideFromGuards,
     fightGuards,
+    bribeActionStatus,
     bribeGuards,
     canDetourGuards,
     detourGuards,
