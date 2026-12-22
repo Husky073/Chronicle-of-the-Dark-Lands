@@ -1,26 +1,7 @@
 "use strict";
 
-function renderObjective(element, game, hub, { lookingForRope, carryingCrate }) {
-  let campObjective = "Добудьте металл для линзы";
-  if (game.hookCrafted) campObjective = "Подготовьтесь к следующей вылазке";
-  else if (game.storedRope) campObjective = "Соберите крюк из троса";
-  else if (lookingForRope) campObjective = "Отправляйтесь в Седой карьер";
-  else if (game.recovered) campObjective = game.metal >= UPGRADE_COST ? `Установите линзу ${hub.at}` : "Соберите металл для линзы";
-
-  let regionObjective = "Соберите металл или победите в бою";
-  if (carryingCrate) regionObjective = `Донесите ящик до ${hub.genitive}`;
-  else if (game.carriedRope) regionObjective = `Донесите трос до ${hub.genitive}`;
-  else if (lookingForRope && game.region === "quarry") regionObjective = "Возьмите трос в нижней штольне";
-  else if (game.cargo) regionObjective = `Донесите добычу до ${hub.genitive}`;
-
-  const objectives = {
-    prologue: "Доберитесь до деревни",
-    camp: campObjective,
-    "location-map": lookingForRope ? "Выберите Седой карьер для поиска троса" : "Выберите локацию для вылазки",
-    settlement: "Осмотрите поселение",
-    region: regionObjective
-  };
-  element.innerHTML = `<small>Цель</small>${game.battle ? "Победите или отступите" : objectives[game.view]}`;
+function renderObjective(element, objective) {
+  element.innerHTML = `<small>Цель</small>${objective}`;
 }
 
 function showQuestTab(elements, journal, tab) {
@@ -90,4 +71,30 @@ function bindQuestJournal(elements, { readJournal, readQuests, refreshJournal })
     refreshJournal();
     if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
   });
+}
+
+function renderQuestMarkers(elements, game, target, { spots, showVillageExit }) {
+  const controls = new Map();
+  const describe = element => {
+    const { action, value, campSection } = element.dataset;
+    const control = { action, value, campSection, disabled: element.disabled, primary: element.classList.contains("primary") };
+    controls.set(control, element);
+    return control;
+  };
+  const villageExit = elements["village-region-exit"];
+  const pins = [...elements.pins.querySelectorAll("button")].map(describe);
+  const actions = [...elements["details-body"].querySelectorAll("button[data-action]")].map(describe);
+  if (showVillageExit && !elements["village-spots"].hidden) actions.push(describe(villageExit));
+
+  const { marked, next } = resolveQuestHints(game, elements.scene.dataset.scene, target, {
+    pins, spots: [...spots.querySelectorAll("[data-camp-section]")].map(describe), actions
+  });
+  for (const [control, element] of controls) {
+    const marker = element === villageExit ? villageExit.lastElementChild : element;
+    const hasTarget = marked.includes(control);
+    marker.toggleAttribute("data-quest-target", hasTarget);
+    marker.toggleAttribute("data-next-step", control === next);
+    if (hasTarget) element.setAttribute("aria-describedby", "quest-marker-label");
+    else element.removeAttribute("aria-describedby");
+  }
 }

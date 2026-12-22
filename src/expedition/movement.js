@@ -46,9 +46,9 @@ function routeToPoints(game, map, goals, { from = game.point, loaded = carryingC
 
 function moveTo(game, to, previousResult = "", random = Math.random) {
   const map = currentMap(game);
-  if (!map || game.battle || expeditionDecisionRequired(game)) return;
+  if (!map || game.battle || expeditionDecisionRequired(game)) return false;
   const edge = links(game, game.point, map).find(path => path.to === to);
-  if (!edge || game.light < edge.light || routeBlocked(game, edge.kind)) return;
+  if (!edge || game.light < edge.light || routeBlocked(game, edge.kind)) return false;
   if (isLoadedBridgeReturn(game, edge) && bridgePatrolWaiting(game)) {
     beginBattle(game, { name: BRIDGE_PATROL_NAME, intent: "guard", crossing: to });
     game.expedition.seenEvent = true;
@@ -77,7 +77,7 @@ function moveTo(game, to, previousResult = "", random = Math.random) {
 
 function clearRubble(game) {
   if (game.view !== "prologue" || game.point !== "rubble" || !game.explored.has("rubble") ||
-      game.resolved.has("rubble") || game.light < 1) return;
+      game.resolved.has("rubble") || game.light < 1) return false;
   game.light -= 1;
   if (!game.light) {
     return failTrip(game, "Фонарь погас у завала.");
@@ -91,7 +91,7 @@ function canUseOil(game) {
 }
 
 function useOil(game) {
-  if (!canUseOil(game)) return;
+  if (!canUseOil(game)) return false;
   const restored = Math.min(OIL_LIGHT, game.maxLight - game.light);
   game.light += restored;
   game.oilUsed = true;

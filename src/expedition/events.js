@@ -93,7 +93,7 @@ function checkReturnEncounter(game, point, map, random = Math.random) {
 
 function explorePoint(game) {
   const map = currentMap(game);
-  if (!map || game.battle || guardsBlocking(game) || game.selected !== game.point || game.explored.has(game.point)) return;
+  if (!map || game.battle || guardsBlocking(game) || game.selected !== game.point || game.explored.has(game.point)) return false;
   game.explored.add(game.point);
   if (game.expedition) {
     const event = eventAt(game, game.point);
@@ -106,7 +106,7 @@ function explorePoint(game) {
 }
 
 function resolveCache(game, search, random = Math.random) {
-  if (!cacheAwaitingChoice(game) || pendingExpeditionEvent(game) || (search && game.light <= CACHE_LIGHT_COST)) return;
+  if (!cacheAwaitingChoice(game) || pendingExpeditionEvent(game) || (search && game.light <= CACHE_LIGHT_COST)) return false;
   game.resolved.add(game.point);
   if (!search) {
     game.lastResult = "Вы прошли мимо тайника.";
@@ -134,7 +134,7 @@ function resolveCache(game, search, random = Math.random) {
 
 function startFight(game) {
   const event = eventAt(game, game.point);
-  if (!event?.enemy || game.battle || guardsBlocking(game) || !game.explored.has(game.point) || game.resolved.has(game.point)) return;
+  if (!event?.enemy || game.battle || guardsBlocking(game) || !game.explored.has(game.point) || game.resolved.has(game.point)) return false;
   beginBattle(game, {
     name: event.enemy,
     from: game.previousPoint,
@@ -144,7 +144,7 @@ function startFight(game) {
 }
 
 function hideFromGuards(game, random = Math.random) {
-  if (game.expedition?.guards !== "approaching") return;
+  if (game.expedition?.guards !== "approaching") return false;
   const roll = random();
   if (roll < 0.5) {
     game.expedition.guards = null;
@@ -159,17 +159,17 @@ function hideFromGuards(game, random = Math.random) {
 }
 
 function fightGuards(game) {
-  if (!guardsBlocking(game)) return;
+  if (!guardsBlocking(game)) return false;
   const started = beginBattle(game, {
     name: ROAD_GUARDS, intent: game.region === "quarry" ? "attack" : "guard", roadGuards: true
   });
-  if (!started) return;
+  if (!started) return false;
   game.expedition.guards = null;
   game.lastResult = "Вы вступили в бой с дорожными стражниками.";
 }
 
 function bribeGuards(game) {
-  if (game.expedition?.guards !== "noticed" || game.cargo + game.metal < GUARD_BRIBE) return;
+  if (game.expedition?.guards !== "noticed" || game.cargo + game.metal < GUARD_BRIBE) return false;
   const carried = Math.min(game.cargo, GUARD_BRIBE);
   game.cargo -= carried;
   game.metal -= GUARD_BRIBE - carried;
@@ -182,7 +182,7 @@ function canDetourGuards(game) {
 }
 
 function detourGuards(game) {
-  if ((!guardsBlocking(game) && !game.battle?.roadGuards) || !canDetourGuards(game)) return;
+  if ((!guardsBlocking(game) && !game.battle?.roadGuards) || !canDetourGuards(game)) return false;
   game.light -= GUARD_DETOUR_LIGHT;
   game.expedition.guards = null;
   endBattle(game);

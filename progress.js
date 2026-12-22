@@ -149,7 +149,7 @@ function saveProgress(captureCamp = false) {
   const slot = progressSlots[progressMode];
   const current = snapshotGame(gameSession.run);
   slot.current = current;
-  if (captureCamp && gameSession.run.view === "camp") slot.checkpoint = { label: currentHub().title, game: current };
+  if (captureCamp && current.view === "camp") slot.checkpoint = { label: hubForRegion(current.region).title, game: current };
 
   try {
     const key = PROGRESS_KEY + "." + progressMode;
@@ -193,7 +193,7 @@ function makeDeveloperCheckpoint(key) {
 
 function openProgressMenu() {
   const checkpoint = progressSlots[progressMode].checkpoint;
-  const checkpointLabel = checkpoint?.label === "Последний лагерь" ? currentHub(checkpoint.game.region).title : checkpoint?.label;
+  const checkpointLabel = checkpoint?.label === "Последний лагерь" ? hubForRegion(checkpoint.game.region).title : checkpoint?.label;
   renderProgressDialog({
     mode: progressMode, checkpointLabel, checkpoints: DEVELOPER_CHECKPOINTS, game: gameSession.run,
     healthMin: currentMap(gameSession.run) ? 1 : 0, fields: EDITABLE_RESOURCES, warning: storageWarning

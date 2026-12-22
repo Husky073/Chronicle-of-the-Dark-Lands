@@ -37,7 +37,7 @@ function canDepart(game) {
 }
 
 function startExpedition(game, random = Math.random) {
-  if (game.view !== "location-map" || !Object.hasOwn(regions, game.selected) || !canDepart(game)) return;
+  if (game.view !== "location-map" || !Object.hasOwn(regions, game.selected) || !canDepart(game)) return false;
   game.region = game.selected;
   const map = regions[game.region];
   game.view = "region";
@@ -71,7 +71,7 @@ function canReturnToHub(game) {
 }
 
 function finishExpedition(game) {
-  if (!canReturnToHub(game)) return;
+  if (!canReturnToHub(game)) return false;
   const loot = expeditionLoot(game);
   const metal = carriedMetal(game);
   const deliveredCrate = carryingCrate(game);
@@ -104,7 +104,7 @@ function failTrip(game, reason) {
 
 function fightTurn(game, action, destination, random = Math.random) {
   const turn = advanceBattle(game, action, destination);
-  if (!turn) return;
+  if (!turn) return false;
   if (turn.outcome === "defeat") {
     return failTrip(game, "Вы потеряли сознание в бою.");
   }
@@ -130,10 +130,9 @@ function fightTurn(game, action, destination, random = Math.random) {
 }
 
 function withdraw(game, random = Math.random) {
-  if (!game.battle) return;
+  if (!game.battle) return false;
   if (game.battle.roadGuards) {
-    detourGuards(game);
-    return;
+    return detourGuards(game);
   }
   if (game.battle.crossing) {
     endBattle(game);
@@ -143,7 +142,7 @@ function withdraw(game, random = Math.random) {
   }
   const back = game.battle.from;
   const edge = links(game, game.point).find(path => path.to === back);
-  if (!edge || game.light < edge.light) return;
+  if (!edge || game.light < edge.light) return false;
   endBattle(game);
   return moveTo(game, back, "", random);
 }

@@ -29,9 +29,9 @@ function expeditionLoot(game) {
 function collect(game) {
   const event = eventAt(game, game.point);
   if ((!event?.metal && !event?.rope) || !game.explored.has(game.point) || game.resolved.has(game.point) ||
-      game.battle || guardsBlocking(game)) return;
+      game.battle || guardsBlocking(game)) return false;
   const cost = game.view === "region" ? 1 : 0;
-  if (game.light < cost) return;
+  if (game.light < cost) return false;
 
   game.light -= cost;
   if (!game.light) {
@@ -48,14 +48,14 @@ function collect(game) {
 }
 
 function takeAmulet(game) {
-  if (!eventAt(game, game.point)?.amulet || !game.resolved.has(game.point) || game.amulet || game.battle || guardsBlocking(game)) return;
+  if (!eventAt(game, game.point)?.amulet || !game.resolved.has(game.point) || game.amulet || game.battle || guardsBlocking(game)) return false;
   game.amulet = "carried";
   game.lastResult = `Найден ${AMULET_NAME.toLowerCase()}. Донесите его до ${hubForRegion(game.region).genitive}.`;
 }
 
 function takeCrate(game) {
   if (game.view !== "region" || game.battle || guardsBlocking(game) || !game.explored.has(game.point) ||
-      game.crateLocation !== game.point || game.light < CRATE_PICKUP_LIGHT) return;
+      game.crateLocation !== game.point || game.light < CRATE_PICKUP_LIGHT) return false;
   game.light -= CRATE_PICKUP_LIGHT;
   if (!game.light && game.point !== currentMap(game).exit) {
     return failTrip(game, "Фонарь погас при подъёме ящика.");
@@ -65,7 +65,7 @@ function takeCrate(game) {
 }
 
 function leaveCrate(game) {
-  if (game.view !== "region" || !carryingCrate(game)) return;
+  if (game.view !== "region" || !carryingCrate(game)) return false;
   game.crateLocation = game.point;
   const patrol = game.battle?.crossing;
   if (patrol && !game.cargo) endBattle(game);

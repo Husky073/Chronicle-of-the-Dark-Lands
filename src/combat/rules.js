@@ -1,6 +1,7 @@
 "use strict";
 
 const STRIKE_STAMINA = 1;
+const AMULET_SKILL = "В каждом бою второй удар мечом наносит двойной урон. Вспышка и отдых в счёт не идут.";
 const FLARE_STAMINA = 2;
 const REST_STAMINA = 2;
 const ENEMY_HEALTH = 8;
