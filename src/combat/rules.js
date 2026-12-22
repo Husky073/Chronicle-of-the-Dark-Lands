@@ -7,6 +7,9 @@ const ENEMY_HEALTH = 8;
 const ENEMY_DAMAGE = 4;
 const STRIKE_DAMAGE = 3;
 const FLARE_DAMAGE = 4;
+const STRIKE_RANGE = 1;
+const FLARE_RANGE = 3;
+const QUARRY_ENEMY_ATTACK_RANGE = 3;
 const GUARD_REDUCTION = 2;
 const ENEMY_INTENTS = {
   attack: { title: "Готовит удар", detail: `Нанесёт ${ENEMY_DAMAGE} урона` },
@@ -22,40 +25,72 @@ function damageToEnemy(battle, baseDamage, doubled = false) {
   return doubled ? damage * 2 : damage;
 }
 
-function resolveCombatTurn(game, action, destination) {
-  const battle = game.battle;
-  if (!battle) return;
+function quarryEnemyStep(battle) {
+  const { heroHex, enemyHex } = battle;
+  const hero = QUARRY_HEX_BY_ID.get(heroHex);
+  const queue = [{ id: enemyHex, first: enemyHex }];
+  const visited = new Set([enemyHex]);
+  for (const { id, first } of queue) {
+    if (quarryAdjacent(QUARRY_HEX_BY_ID.get(id), hero)) return first;
+    for (const next of quarryNeighbors(id)) {
+      if (visited.has(next)) continue;
+      visited.add(next);
+      queue.push({ id: next, first: id === enemyHex ? next : first });
+    }
+  }
+  return enemyHex;
+}
+
+function quarryThreat(battle) {
+  return battle.intent === "attack" ? quarryLine(battle.enemyHex, battle.heroHex, QUARRY_ENEMY_ATTACK_RANGE) : [];
+}
+
+function quarryStepTargets(battle) {
+  return quarryNeighbors(battle.heroHex).filter(id => id !== battle.enemyHex);
+}
+
+function combatActionStatus(game, action, destination) {
+  const { battle } = game;
+  if (!battle) return null;
   const quarry = isQuarryBattle(game);
-  const moving = action === "step";
-  const skipping = action === "skip";
-  if (skipping && !quarry) return;
-  if (moving && (!quarry || destination === battle.enemyHex || !quarryNeighbors(battle.heroHex).includes(destination))) return;
-  if (quarry && action === "strike" &&
-      !quarryAdjacent(QUARRY_HEX_BY_ID.get(battle.heroHex), QUARRY_HEX_BY_ID.get(battle.enemyHex))) return;
-  if (quarry && action === "flare" && !quarryLine(battle.heroHex, battle.enemyHex, QUARRY_ATTACK_RANGE).includes(battle.enemyHex)) return;
+  if (action === "step") return { allowed: quarry && quarryStepTargets(battle).includes(destination) };
+  if (action === "skip") return { allowed: quarry };
+  if (action === "rest") {
+    const recovered = Math.min(REST_STAMINA, MAX_STAMINA - game.stamina);
+    return { allowed: recovered > 0, recovered };
+  }
+  if (action !== "strike" && action !== "flare") return null;
+
+  const strike = action === "strike";
+  const range = quarry ? (strike ? STRIKE_RANGE : FLARE_RANGE) : null;
+  const inRange = range === null || quarryLine(battle.heroHex, battle.enemyHex, range).includes(battle.enemyHex);
+  const cost = strike ? STRIKE_STAMINA : FLARE_STAMINA;
+  const amplified = strike && isAmuletStrike(game);
+  const damage = damageToEnemy(battle, strike ? STRIKE_DAMAGE : FLARE_DAMAGE, amplified);
+  return { allowed: inRange && game.stamina >= cost, range, inRange, cost, amplified, damage };
+}
+
+function resolveCombatTurn(game, action, destination) {
+  const status = combatActionStatus(game, action, destination);
+  if (!status?.allowed) return;
+  const battle = game.battle;
+  const quarry = isQuarryBattle(game);
   const threatened = quarry ? quarryThreat(battle) : [];
   const guarding = battle.intent === "guard";
-  const resting = action === "rest";
-  const flare = action === "flare";
   let result;
 
-  if (moving) {
+  if (action === "step") {
     battle.heroHex = destination;
     result = "Вы сделали шаг.";
-  } else if (skipping) {
+  } else if (action === "skip") {
     result = "Вы пропустили ход.";
-  } else if (resting) {
-    const recovered = Math.min(REST_STAMINA, MAX_STAMINA - game.stamina);
-    if (!recovered) return;
-    game.stamina += recovered;
-    result = `Вы перевели дух. Силы +${recovered}.`;
+  } else if (action === "rest") {
+    game.stamina += status.recovered;
+    result = `Вы перевели дух. Силы +${status.recovered}.`;
   } else {
-    const cost = flare ? FLARE_STAMINA : STRIKE_STAMINA;
-    if (game.stamina < cost) return;
+    const { cost, amplified, damage } = status;
     game.stamina -= cost;
-    const amplified = !flare && isAmuletStrike(game);
-    const damage = damageToEnemy(battle, flare ? FLARE_DAMAGE : STRIKE_DAMAGE, amplified);
-    if (!flare) battle.swordStrikes += 1;
+    if (action === "strike") battle.swordStrikes += 1;
     const amuletResult = amplified ? `Амулет удвоил урон до ${damage}. ` : "";
     battle.health = Math.max(0, battle.health - damage);
     if (battle.health === 0) return { outcome: "victory", amuletResult };
@@ -69,7 +104,7 @@ function resolveCombatTurn(game, action, destination) {
       battle.enemyHex = next;
       response = "Противник приблизился.";
     } else response = "Противник остался в защите.";
-  } else if (flare) {
+  } else if (action === "flare") {
     response = "Вспышка сорвала атаку противника.";
   } else if (quarry && !threatened.includes(battle.heroHex)) {
     response = "Удар стража прошёл мимо.";

@@ -9,7 +9,7 @@ const { createContext, runInContext } = require("node:vm");
 const context = createContext();
 for (const file of [
   "src/core/state.js", "src/map/data.js", "src/map/routes.js", "src/settlements/model.js",
-  "src/combat/quarry-board.js", "src/combat/rules.js", "src/expedition/expedition.js",
+  "src/combat/quarry-board.js", "src/combat/rules.js", "src/combat/battle.js", "src/expedition/expedition.js",
   "src/expedition/movement.js", "src/expedition/events.js", "src/expedition/loot.js"
 ]) {
   runInContext(readFileSync(path.join(__dirname, "..", file), "utf8"), context, { filename: file });
@@ -168,4 +168,28 @@ test("a carried crate changes route cost, can be set down, and can be delivered"
   assert.equal(game.metal, 4);
   assert.equal(game.crateDelivered, true);
   assert.equal(game.crateLocation, null);
+});
+
+test("winning a patrol battle completes the pending bridge crossing and charges its light cost", () => {
+  const game = forestRun();
+  Object.assign(game, { bridgeRestored: true, crateDelivered: true });
+  startExpedition(game, rolls(0.8, 0.3, 0));
+  moveTo(game, "resource");
+  explorePoint(game);
+  collect(game);
+  const lightBeforeCrossing = game.light;
+
+  moveTo(game, "entry");
+  assert.equal(game.point, "resource");
+  assert.equal(game.light, lightBeforeCrossing);
+  assert.equal(game.battle.crossing, "entry");
+  for (const action of ["strike", "flare", "strike", "flare"]) fightTurn(game, action);
+
+  assert.equal(game.battle, null);
+  assert.equal(game.point, "entry");
+  assert.equal(game.light, lightBeforeCrossing - 1);
+  assert.equal(game.cargo, 2);
+  assert.match(game.lastResult, /Патруль побеждён/);
+  finishExpedition(game);
+  assert.equal(game.metal, 2);
 });

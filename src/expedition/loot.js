@@ -68,7 +68,7 @@ function leaveCrate(game) {
   if (game.view !== "region" || !carryingCrate(game)) return;
   game.crateLocation = game.point;
   const patrol = game.battle?.crossing;
-  if (patrol && !game.cargo) game.battle = null;
+  if (patrol && !game.cargo) endBattle(game);
   const message = `Ящик оставлен в точке «${currentMap(game).points[game.point].name}».`;
   game.lastResult = patrol && !game.battle ? `${message} Патруль прекратил бой.` : message;
   if (!game.battle) game.selected = game.point;

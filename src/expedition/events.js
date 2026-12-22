@@ -135,14 +135,11 @@ function resolveCache(game, search, random = Math.random) {
 function startFight(game) {
   const event = eventAt(game, game.point);
   if (!event?.enemy || game.battle || guardsBlocking(game) || !game.explored.has(game.point) || game.resolved.has(game.point)) return;
-  game.battle = {
+  beginBattle(game, {
     name: event.enemy,
-    health: ENEMY_HEALTH,
     from: game.previousPoint,
-    intent: game.region === "quarry" ? "attack" : event.openingIntent,
-    swordStrikes: 0
-  };
-  if (isQuarryBattle(game)) restoreQuarryPositions(game.battle, {});
+    intent: game.region === "quarry" ? "attack" : event.openingIntent
+  });
   game.lastResult = `${event.enemy} вступает в бой.`;
 }
 
@@ -163,12 +160,11 @@ function hideFromGuards(game, random = Math.random) {
 
 function fightGuards(game) {
   if (!guardsBlocking(game)) return;
+  const started = beginBattle(game, {
+    name: ROAD_GUARDS, intent: game.region === "quarry" ? "attack" : "guard", roadGuards: true
+  });
+  if (!started) return;
   game.expedition.guards = null;
-  game.battle = {
-    name: ROAD_GUARDS, health: ENEMY_HEALTH, intent: game.region === "quarry" ? "attack" : "guard",
-    swordStrikes: 0, roadGuards: true
-  };
-  if (isQuarryBattle(game)) restoreQuarryPositions(game.battle, {});
   game.lastResult = "Вы вступили в бой с дорожными стражниками.";
 }
 
@@ -189,7 +185,7 @@ function detourGuards(game) {
   if ((!guardsBlocking(game) && !game.battle?.roadGuards) || !canDetourGuards(game)) return;
   game.light -= GUARD_DETOUR_LIGHT;
   game.expedition.guards = null;
-  game.battle = null;
+  endBattle(game);
   game.lastResult = `Вы обошли стражников. Свет −${GUARD_DETOUR_LIGHT}.`;
 }
 
