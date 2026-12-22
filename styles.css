@@ -382,8 +382,20 @@ h1, h2, p { margin: 0; }
 }
 .scene[data-scene="camp"] .scene-content { --map-ratio: 4 / 3; }
 
-.scene[data-scene="camp"] .map-art,
-.scene[data-scene="camp"] .scene-content::before { display: none; }
+.scene:is([data-scene="camp"], [data-scene="settlement"]) .map-art,
+.scene:is([data-scene="camp"], [data-scene="settlement"]) .scene-content::before { display: none; }
+.scene[data-scene="settlement"] { overflow: hidden; }
+.scene[data-scene="settlement"]::before {
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  background: linear-gradient(#151813bd, #151813ed), var(--settlement-art) center / cover;
+  filter: blur(14px);
+  pointer-events: none;
+  content: "";
+}
+.scene[data-scene="settlement"] .scene-content { --map-ratio: 16 / 9; }
+.scene[data-scene="settlement"] .scene-tag { z-index: 4; }
 .camp-spots {
   position: relative;
   width: 100%;
@@ -519,6 +531,18 @@ h1, h2, p { margin: 0; }
 .village-spots {
   --village-art: url("assets/village-panorama.png");
   background-image: var(--village-art);
+}
+.settlement-spots {
+  --village-art: var(--settlement-art);
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  background-image: var(--settlement-art);
+}
+.settlement-spots .settlement-spot {
+  left: clamp(50px, var(--spot-x), calc(100% - 50px));
+  min-height: clamp(33px, 4.25cqi, 42px);
+  padding-inline: clamp(6px, 1.1cqi, 15px);
+  font-size: clamp(12px, 2.38cqi, 18px);
 }
 .village-spots[data-upgraded="true"]::before {
   background: radial-gradient(ellipse 13% 13% at 78% 37%, #f7b55a29, transparent);
@@ -683,6 +707,7 @@ h1, h2, p { margin: 0; }
 }
 
 .scene[data-scene="camp"] .scene-compass,
+.scene[data-scene="settlement"] .scene-compass,
 .scene[data-scene="combat"] .scene-compass,
 .scene[data-scene="location-map"] .scene-compass { display: none; }
 
@@ -868,6 +893,16 @@ h1, h2, p { margin: 0; }
 }
 .world-pin small { display: block; margin-top: 4px; color: #f2af94; font: 600 11px/1 var(--body); }
 .world-pin.world-camp { font-size: clamp(13px, 1.27vw, 17px); }
+.world-pin.settlement-pin {
+  max-width: min(32%, 224px);
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: clamp(12px, 1.16vw, 18px);
+  white-space: normal;
+  text-align: left;
+}
+.world-pin.settlement-pin > span:last-child { text-wrap: balance; }
 .world-pin.world-region-open,
 .world-pin.world-region-open:hover {
   z-index: 2;
@@ -919,6 +954,8 @@ h1, h2, p { margin: 0; }
 .atlas-icon.forest { clip-path: polygon(49% 1%, 72% 39%, 65% 39%, 84% 67%, 75% 67%, 96% 88%, 57% 88%, 57% 100%, 42% 100%, 42% 88%, 3% 88%, 24% 67%, 16% 67%, 35% 39%, 27% 39%); }
 .atlas-icon.quarry { clip-path: polygon(1% 86%, 41% 13%, 62% 55%, 76% 29%, 99% 86%, 82% 86%, 73% 63%, 62% 80%, 40% 42%, 17% 86%); }
 .atlas-icon.camp { clip-path: polygon(1% 90%, 50% 7%, 99% 90%, 67% 90%, 52% 51%, 35% 90%); }
+.atlas-icon.tower { clip-path: polygon(13% 0, 31% 0, 31% 20%, 43% 20%, 43% 0, 57% 0, 57% 20%, 69% 20%, 69% 0,
+  87% 0, 87% 39%, 78% 47%, 88% 100%, 59% 100%, 59% 70%, 41% 70%, 41% 100%, 12% 100%, 22% 47%, 13% 39%); }
 
 .map-symbol {
   display: inline-grid;
@@ -1097,6 +1134,19 @@ h1, h2, p { margin: 0; }
   background: url("assets/world-atlas.png") 18% 45% / 220% auto;
 }
 .region-preview[data-region="quarry"] { background-position: 100% 51%; }
+.settlement-preview { background: var(--settlement-art) center / cover; }
+.scene[data-settlement="city"], .settlement-preview[data-region="city"] {
+  --settlement-art: url("assets/settlements/city.jpg");
+}
+.scene[data-settlement="bandit-camp"], .settlement-preview[data-region="bandit-camp"] {
+  --settlement-art: url("assets/settlements/bandit-camp.jpg");
+}
+.scene[data-settlement="watchtower"], .settlement-preview[data-region="watchtower"] {
+  --settlement-art: url("assets/settlements/watchtower.jpg");
+}
+.scene[data-settlement="forest-hut"], .settlement-preview[data-region="forest-hut"] {
+  --settlement-art: url("assets/settlements/forest-hut.jpg");
+}
 .world-summary {
   overflow: hidden;
   padding: 10px;
@@ -1820,6 +1870,14 @@ h1, h2, p { margin: 0; }
   .fullscreen-button { display: none; }
 }
 
+@media (max-width: 600px) {
+  .world-pin.settlement-pin {
+    max-width: 35%;
+    min-height: 34px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}
 @media (max-width: 470px) {
   .playfield { --map-ratio: 1 / 1; }
   .nav-tab { flex-direction: column; gap: 1px; font-size: 13px; }

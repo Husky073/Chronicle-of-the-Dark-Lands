@@ -45,7 +45,9 @@ function restoreGame(snapshot) {
   if (map) {
     if (!Object.hasOwn(map.points, snapshot.point) || !Object.hasOwn(map.points, snapshot.selected)) return null;
   } else if (view === "location-map") {
-    if (!Object.hasOwn(regions, snapshot.selected)) return null;
+    if (!isRegionalDestination(snapshot.selected)) return null;
+  } else if (view === "settlement") {
+    if (!Object.hasOwn(SETTLEMENTS, snapshot.selected)) return null;
   } else if (view !== "camp") {
     return null;
   }
