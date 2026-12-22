@@ -164,8 +164,6 @@ function renderQuarryCombat(elements, game, { retreat, guardDetour, oilAction })
   status.querySelector(".quarry-result").textContent = game.lastResult;
 }
 
-let quarryAnimationPlaying = false;
-
 function quarryFigureMotion(figure, x, y, duration, delay = 0) {
   const poses = figure.animate([
     { objectPosition: "0% 50%", offset: 0, easing: "steps(1, end)" },
@@ -183,7 +181,7 @@ function quarryFigureMotion(figure, x, y, duration, delay = 0) {
   return [poses.finished, movement.finished];
 }
 
-async function playQuarryStrike(elements, parry) {
+async function playQuarryStrike(elements, ui, parry) {
   const hero = elements["quarry-hero"];
   const guard = elements["quarry-guard"];
   if (!hero.naturalWidth || !guard.naturalWidth || typeof hero.animate !== "function" ||
@@ -196,14 +194,14 @@ async function playQuarryStrike(elements, parry) {
   const distance = Math.hypot(x, y);
   const reach = distance ? Math.min(.23, 28 / distance) : 0;
   const screen = elements["quarry-combat"];
-  quarryAnimationPlaying = true;
+  ui.quarryAnimationPlaying = true;
   screen.setAttribute("aria-busy", "true");
   try {
     const motion = quarryFigureMotion(hero, x * reach, y * reach, 550);
     if (parry) motion.push(...quarryFigureMotion(guard, x * reach * .36, y * reach * .36, 405, 95));
     await Promise.allSettled(motion);
   } finally {
-    quarryAnimationPlaying = false;
+    ui.quarryAnimationPlaying = false;
     screen.removeAttribute("aria-busy");
   }
 }

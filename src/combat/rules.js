@@ -1,7 +1,5 @@
 "use strict";
 
-const MAX_HEALTH = 8;
-const MAX_STAMINA = 6;
 const STRIKE_STAMINA = 1;
 const FLARE_STAMINA = 2;
 const REST_STAMINA = 2;

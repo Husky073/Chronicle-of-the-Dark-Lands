@@ -14,7 +14,7 @@ const elements = Object.fromEntries([
   "quests-completed-tab", "quests-completed-panel", "quests-completed-empty"
 ].map(id => [id, document.getElementById(id)]));
 
-function renderNavigation(elements, game, hub, { heroOpen, worldMapOpen, canReturn }) {
+function renderNavigation(elements, game, hub, { heroOpen, worldMapOpen }, canReturn) {
   const inPrologue = game.view === "prologue";
   const inRegion = game.view === "region";
   const camp = elements["nav-camp"];
