@@ -2275,6 +2275,8 @@ function renderScene() {
   const scene = worldMapOpen ? "world-map" : battle ? "combat" : state.view;
   const changedScreen = elements.scene.dataset.scene !== scene || elements["hero-panel"].hidden === heroOpen;
   elements.scene.dataset.scene = scene;
+  elements.scene.closest(".game-shell").classList.toggle("settlement-ui",
+    !heroOpen && (scene === "camp" || scene === "settlement"));
   elements.scene.dataset.region = state.region;
   elements.scene.dataset.settlement = scene === "settlement" ? state.selected : "";
   const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
