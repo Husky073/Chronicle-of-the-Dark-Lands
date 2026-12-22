@@ -57,6 +57,8 @@
 
 ## Деревня и запас света
 
+На карте Чернолесья можно сразу открыть Город у слияния рек, Лагерь разбойников, Сторожевую башню и Хижину в лесу. Нажмите на здание, чтобы открыть его панель. Кнопка «Чернолесье» возвращает на карту региона.
+
 - **Таверна** показывает этап «Дороги снабжения». Кнопка «Отдохнуть» пополняет здоровье, свет и силы. При нехватке света или сил рядом с вывеской появляются значки.
 - **Ремесленник** собирает крюк. Через его панель открывается кладовая с добычей и выбором снаряжения.
 - **Кузнец** восстанавливает мост в Сумеречном лесу.
@@ -86,7 +88,7 @@
 
 Последний результат виден рядом с кнопками в правой панели «Действия», в том числе после возврата в деревню. Изменения маршрута видны на самой карте. Восстановленный мост становится доступным, а патруль отмечается у перехода.
 
-Панель ресурсов справа в шапке показывает свет, здоровье, запас сил и металл. Золото, приглушённый красный и оливковый обозначают соответствующие шкалы. У металла отображается запас на складе, а добыча на руках указана отдельным числом. Для новых ресурсов используем тот же вид карточки со скошенной латунной рамкой, иконкой, названием и числом. Шкала добавляется ресурсам с пределом.
+Панель ресурсов справа в шапке показывает свет, здоровье, запас сил и металл. Золото, приглушённый красный и оливковый обозначают соответствующие шкалы. У металла отображается запас на складе, а добыча на руках указана отдельным числом.
 
 ## Сохранения и режимы
 
@@ -100,6 +102,15 @@
 ## Временные иллюстрации
 
 Иллюстрации созданы встроенным ImageGen. `continental-map.png` — фон карты мира, `world-atlas.png` — карта Чернолесья, `village-panorama.png` — панорама стартовой деревни. `camp-workshop.png` и `lantern-lens.png` основаны на референсе лагеря, а `hero-traveler.png` — на референсе героя.
+
+<details>
+<summary>Вымпел текущего задания — assets/interface/quest-pennant.png</summary>
+
+```text
+Use case: illustration-story. Production UI asset for the journal of Chronicle of the Dark Lands, an original medieval dark fantasy game. Generate a single isolated small hanging quest pennant matching a game interface of charcoal oak, restrained antique brass, and warm ivory type. Straight-on orthographic front view. One narrow vertical dark oxblood woven fabric ribbon with a shallow swallowtail cut, antique brass piping following the silhouette, one narrow burnished bronze suspension rod across its top, and a single clearly readable ivory embroidered four-point wayfinding star with short subsidiary points in the upper middle. Handcrafted aging, copper and muted warm tan highlights, grounded, realistic fabric and metal texture, strong clean silhouette legible when the whole icon is only 32 px wide. Center the subject, occupying at least 90% of image height, slight soft shadow tightly under the cloth. Tall composition. True transparent background. No lettering, no numbers, no UI frame or other objects.
+```
+
+</details>
 
 <details>
 <summary>Карта мира из референса</summary>
