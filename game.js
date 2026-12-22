@@ -2,49 +2,10 @@
 
 const UPGRADE_COST = 2;
 const BRIDGE_COST = 4;
-const BRIDGE_PATROL = "bridgePatrol";
-const RETURN_ENCOUNTER_CHANCE = 0.5;
-const GUARD_BRIBE = 2;
-const GUARD_DETOUR_LIGHT = 1;
-const ROAD_GUARDS = "Дорожные стражники";
-const CACHE_CHANCE = 0.5;
-const CACHE_LIGHT_COST = 1;
-const CACHE_METAL = 3;
-const CACHE_METAL_CHANCE = 0.6;
-const CACHE_TRAP_CHANCE = 0.25;
-const CACHE_TRAP_DAMAGE = 2;
-const EXPEDITION_NOTICES = {
-  approaching: {
-    title: ROAD_GUARDS,
-    description: "На обратном пути показались стражники. Они идут вам навстречу и пока вас не заметили."
-  },
-  noticed: {
-    title: "Вас заметили",
-    description: "Стражники преградили дорогу к выходу и требуют остановиться."
-  },
-  cache: {
-    title: "Тайник",
-    description: "Среди камней виден спрятанный свёрток. Чтобы обыскать нишу, придётся потратить свет. В тайнике может быть ловушка."
-  }
-};
-const CRATE_METAL = 4;
-const CRATE_PICKUP_LIGHT = 1;
-const CRATE_TRAVEL_LIGHT = 1;
-const OIL_LIGHT = 2;
-const AMULET_NAME = "Амулет второго удара";
 const AMULET_SKILL = "В каждом бою второй удар мечом наносит двойной урон. Вспышка и отдых в счёт не идут.";
 const EQUIPMENT = {
   hook: { name: "Крюк", detail: "Короткий спуск из штольни за 1 свет" },
   oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
-};
-
-const EXPEDITION_EVENTS = {
-  cache: { cache: true, text: "Вы обнаружили тайник." },
-  metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
-  forestEnemy: { enemy: "Лесной зверь", openingIntent: "attack", text: "Лесной зверь преграждает путь. Его можно обойти или вступить в бой." },
-  quarryEnemy: { enemy: "Бродячий страж", openingIntent: "guard", text: "Бродячий страж заметил вас. Можно вступить в бой или продолжить путь." },
-  rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до выхода." },
-  amulet: { enemy: "Бродячий страж", openingIntent: "guard", amulet: true, text: "Бродячий страж охраняет тайник с амулетом." }
 };
 
 const gameSession = createGameSession();
@@ -66,358 +27,8 @@ function log(message) {
   gameSession.run.lastResult = message;
 }
 
-function currentMap() {
-  const { run: state } = gameSession;
-  if (state.view === "prologue") return prologue;
-  if (state.view === "region") return regions[state.region];
-  return null;
-}
-
 function hasLens() {
   return gameSession.run.maxLight === UPGRADED_LIGHT;
-}
-
-function hookEquipped() {
-  return gameSession.run.equipment === "hook";
-}
-
-function ropeQuestActive(game) {
-  return game.maxLight === UPGRADED_LIGHT && !game.hookCrafted && !game.storedRope && !game.carriedRope;
-}
-
-function crateQuestActive(game) {
-  return game.bridgeRestored && !game.crateDelivered;
-}
-
-function eventAt(game, point) {
-  if (game.view === "prologue") return prologue.points[point];
-  const event = game.expedition?.events[point];
-  return Object.hasOwn(EXPEDITION_EVENTS, event) ? EXPEDITION_EVENTS[event] : undefined;
-}
-
-function expeditionMarker(point) {
-  const { run: state } = gameSession;
-  if (!state.explored.has(point)) return "unknown";
-  if (state.crateLocation === point) return "crate";
-  const event = eventAt(state, point);
-  if (state.resolved.has(point)) return event?.amulet && !state.amulet ? "amulet" : "empty";
-  if (event?.rope) return "rope";
-  if (event?.enemy) return "enemy";
-  if (event?.cache) return "cache";
-  return event?.metal ? "metal" : "empty";
-}
-
-function createExpedition(game, legacy = false) {
-  const map = regions[game.region];
-  const enemy = game.region === "forest" ? "forestEnemy" : "quarryEnemy";
-  const events = {};
-  if (game.region === "quarry") {
-    if (ropeQuestActive(game)) events.shaft = "rope";
-    if (!game.amulet) events.fight = "amulet";
-  }
-  if (legacy) {
-    events.resource = "metal";
-    events.fight ??= enemy;
-    if (game.region === "quarry" && !events.shaft && game.explored.has("shaft") && !game.resolved.has("shaft")) {
-      events.shaft = "metal";
-    }
-  } else {
-    const available = Object.keys(map.points).filter(point =>
-      point !== map.exit && point !== game.crateLocation && !Object.hasOwn(events, point)
-    );
-    const resourceEvent = Math.random() < CACHE_CHANCE ? "cache" : "metal";
-    for (const event of [resourceEvent, enemy]) {
-      const [point] = available.splice(Math.floor(Math.random() * available.length), 1);
-      if (point) events[point] = event;
-    }
-  }
-  const visited = [...new Set([map.start, ...game.explored, game.previousPoint, game.point])]
-    .filter(point => Object.hasOwn(map.points, point));
-  const seenEvent = legacy && (Boolean(game.battle) || game.cargo > 0 || game.carriedRope ||
-    game.amulet === "carried" || game.crateLocation === "carried" ||
-    [...game.explored].some(point => Object.hasOwn(events, point) || point === game.crateLocation));
-  return { events, visited, seenEvent, returnChecked: false, guards: null, acknowledgedGuards: null, acknowledgedCache: false };
-}
-
-function guardsBlocking() {
-  return Boolean(gameSession.run.expedition?.guards);
-}
-
-function cacheAwaitingChoice() {
-  const { run: state } = gameSession;
-  return !state.battle && state.explored.has(state.point) && !state.resolved.has(state.point) &&
-    eventAt(state, state.point)?.cache === true;
-}
-
-function expeditionDecisionRequired() {
-  return guardsBlocking() || cacheAwaitingChoice();
-}
-
-function pendingExpeditionEvent() {
-  const trip = gameSession.run.expedition;
-  if (!trip) return null;
-  if (trip.guards && trip.guards !== trip.acknowledgedGuards) return trip.guards;
-  return !trip.acknowledgedCache && cacheAwaitingChoice() ? "cache" : null;
-}
-
-function checkReturnEncounter(point, map) {
-  const trip = gameSession.run.expedition;
-  if (!trip) return false;
-  if (!trip.visited.includes(point)) {
-    trip.visited.push(point);
-    return false;
-  }
-  if (trip.seenEvent || trip.returnChecked) return false;
-  const skipped = trip.visited.filter(id => id !== map.start && !gameSession.run.explored.has(id)).length;
-  if (skipped < 2) return false;
-  trip.returnChecked = true;
-  if (Math.random() >= RETURN_ENCOUNTER_CHANCE) return false;
-  trip.guards = "approaching";
-  log("На обратном пути вы замечаете стражников. Они идут в вашу сторону.");
-  return true;
-}
-
-function carryingCrate() {
-  return gameSession.run.crateLocation === "carried";
-}
-
-function carriedMetal() {
-  return gameSession.run.cargo + (carryingCrate() ? CRATE_METAL : 0);
-}
-
-function expeditionLoot() {
-  const { run: state } = gameSession;
-  const loot = [];
-  if (state.cargo) loot.push(`${state.cargo} металла`);
-  if (state.carriedRope) loot.push("трос");
-  if (state.amulet === "carried") loot.push(AMULET_NAME);
-  if (carryingCrate()) loot.push(`ящик (${CRATE_METAL} металла)`);
-  return loot.join(" и ");
-}
-
-function bridgePatrolWaiting() {
-  const { run: state } = gameSession;
-  return state.bridgeRestored && state.crateDelivered && !state.resolved.has(BRIDGE_PATROL);
-}
-
-function isLoadedBridgeReturn(edge) {
-  return edge.kind === "bridge" && gameSession.run.point === "resource" && edge.to === "entry" && carriedMetal() > 0;
-}
-
-function routeSurcharge(loaded = carryingCrate()) {
-  return loaded ? CRATE_TRAVEL_LIGHT : 0;
-}
-
-function links(point, map = currentMap(), loaded = carryingCrate()) {
-  return mapLinks(map, point, routeSurcharge(loaded));
-}
-
-function routeBlocked(kind) {
-  if (kind === "descent") return !hookEquipped();
-  if (kind === "bridge") return !gameSession.run.bridgeRestored;
-  return kind === "rubble" && !gameSession.run.resolved.has("rubble");
-}
-
-function routeToExit(map = currentMap(), options) {
-  return routeToPoints(map, [map.exit], options);
-}
-
-function routeToPoints(map, goals, { from = gameSession.run.point, loaded = carryingCrate() } = {}) {
-  return findMapRoute(map, from, goals, { surcharge: routeSurcharge(loaded), isBlocked: routeBlocked });
-}
-
-function enterHub(message) {
-  const { run: state } = gameSession;
-  // Keep the saved view shared by villages and camps.
-  state.view = "camp";
-  state.campSection = null;
-  state.point = null;
-  state.battle = null;
-  state.cargo = 0;
-  state.crateLocation = null;
-  state.carriedRope = false;
-  state.expedition = null;
-  if (state.amulet === "carried") state.amulet = null;
-  state.explored.clear();
-  state.resolved.clear();
-  log(message);
-}
-
-function canReturnToHub() {
-  const { run: state } = gameSession;
-  return state.view === "region" && state.point === currentMap().exit && !state.battle && !expeditionDecisionRequired();
-}
-
-function finishExpedition() {
-  const { run: state } = gameSession;
-  if (!canReturnToHub()) return;
-  const loot = expeditionLoot();
-  const metal = carriedMetal();
-  const deliveredCrate = carryingCrate();
-  const deliveredAmulet = state.amulet === "carried";
-  const firstCrate = deliveredCrate && !state.crateDelivered;
-  state.metal += metal;
-  if (metal > 0) state.recovered = true;
-  if (state.carriedRope) state.storedRope = true;
-  if (deliveredAmulet) state.amulet = "stored";
-  if (firstCrate) state.crateDelivered = true;
-  const hub = currentHub();
-  let message = loot
-    ? `Добыча доставлена ${hub.to} — ${loot}.`
-    : `Вы вернулись ${hub.to}.`;
-  if (deliveredCrate) {
-    const amount = metal === CRATE_METAL ? `${metal} металла` : `${metal} ед. металла`;
-    message = `Ящик доставлен. На склад добавлено ${amount}.`;
-  }
-  if (firstCrate) message += " На карте Сумеречного леса отмечен патруль у моста.";
-  if (deliveredAmulet) message += " Экипируйте находку в слоте «Амулет» на вкладке «Герой».";
-  enterHub(message);
-}
-
-function failTrip(reason) {
-  if (gameSession.run.view === "prologue") {
-    gameSession.replaceRun(createGameState(`${reason} Вы снова на тракте с полным фонарём.`));
-  } else {
-    enterHub(`${reason} Добыча вылазки потеряна. Подготовьтесь к новой вылазке.`);
-  }
-}
-
-function moveTo(to, previousResult = "") {
-  const map = currentMap();
-  if (!map || gameSession.run.battle || expeditionDecisionRequired()) return;
-  const edge = links(gameSession.run.point, map).find(path => path.to === to);
-  if (!edge || gameSession.run.light < edge.light || routeBlocked(edge.kind)) return;
-  if (isLoadedBridgeReturn(edge) && bridgePatrolWaiting()) {
-    gameSession.run.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to, swordStrikes: 0 };
-    gameSession.run.expedition.seenEvent = true;
-    log("Патруль преградил обратный путь с добычей. Свет за переход спишется после боя.");
-    return;
-  }
-
-  gameSession.run.light -= edge.light;
-  gameSession.run.previousPoint = gameSession.run.point;
-  gameSession.run.point = to;
-  gameSession.run.selected = to;
-  if (gameSession.run.view === "prologue" && to === map.exit) {
-    gameSession.run.metal += gameSession.run.cargo;
-    enterHub("Вы добрались до деревни. Отдохните в таверне, чтобы восстановить здоровье, свет и силы.");
-    return;
-  }
-  if (!gameSession.run.light && to !== map.exit) {
-    failTrip("Фонарь погас вдали от выхода.");
-    return;
-  }
-  if (checkReturnEncounter(to, map)) return;
-  let arrival = `Вы прибыли в точку «${map.points[to].name}».`;
-  if (edge.kind === "descent") arrival = "Вы спустились с крюком к выходу.";
-  if (edge.kind === "bridge") arrival = `Вы перешли мост к точке «${map.points[to].name}».`;
-  log(`${previousResult}${arrival} Свет −${edge.light}.`);
-}
-
-function explorePoint() {
-  const { run: state } = gameSession;
-  const map = currentMap();
-  if (!map || state.battle || guardsBlocking() || state.selected !== state.point || state.explored.has(state.point)) return;
-  state.explored.add(state.point);
-  if (state.expedition) {
-    const event = eventAt(state, state.point);
-    const crate = state.crateLocation === state.point;
-    if (event || crate) state.expedition.seenEvent = true;
-    log(crate ? "Вы нашли квестовый ящик." : event?.text ?? "Вы осмотрели точку. Здесь ничего не произошло.");
-  } else {
-    log(`Вы осмотрели точку «${map.points[state.point].name}».`);
-  }
-}
-
-function resolveCache(search) {
-  if (!cacheAwaitingChoice() || pendingExpeditionEvent() || (search && gameSession.run.light <= CACHE_LIGHT_COST)) return;
-  gameSession.run.resolved.add(gameSession.run.point);
-  if (!search) {
-    log("Вы прошли мимо тайника.");
-    return;
-  }
-
-  gameSession.run.light -= CACHE_LIGHT_COST;
-  const spentLight = `Свет −${CACHE_LIGHT_COST}.`;
-  const roll = Math.random();
-  if (roll < CACHE_METAL_CHANCE) {
-    gameSession.run.cargo += CACHE_METAL;
-    log(`В тайнике найдено ${CACHE_METAL} металла. ${spentLight}`);
-    return;
-  }
-  if (roll < CACHE_METAL_CHANCE + CACHE_TRAP_CHANCE) {
-    const damage = Math.min(gameSession.run.health, CACHE_TRAP_DAMAGE);
-    gameSession.run.health -= damage;
-    const result = `Сработала ловушка. Здоровье −${damage}. ${spentLight}`;
-    if (gameSession.run.health === 0) failTrip(`${result} Вы потеряли сознание.`);
-    else log(result);
-    return;
-  }
-  log(`Тайник оказался пуст. ${spentLight}`);
-}
-
-function collect() {
-  const event = eventAt(gameSession.run, gameSession.run.point);
-  if ((!event?.metal && !event?.rope) || !gameSession.run.explored.has(gameSession.run.point) || gameSession.run.resolved.has(gameSession.run.point) ||
-      gameSession.run.battle || guardsBlocking()) return;
-  const cost = gameSession.run.view === "region" ? 1 : 0;
-  if (gameSession.run.light < cost) return;
-
-  gameSession.run.light -= cost;
-  if (!gameSession.run.light) {
-    failTrip("Фонарь погас во время сбора.");
-    return;
-  }
-  if (event.rope) {
-    gameSession.run.carriedRope = true;
-    log(`Трос собран. Донесите его до ${currentHub().genitive}, чтобы сделать крюк.`);
-  } else {
-    gameSession.run.cargo += event.metal;
-    log(`Найден металл +${event.metal}. Добычу нужно донести до ${currentHub().genitive}.`);
-  }
-  gameSession.run.resolved.add(gameSession.run.point);
-}
-
-function takeAmulet() {
-  const { run: state } = gameSession;
-  if (!eventAt(state, state.point)?.amulet || !state.resolved.has(state.point) || state.amulet || state.battle || guardsBlocking()) return;
-  state.amulet = "carried";
-  log(`Найден ${AMULET_NAME.toLowerCase()}. Донесите его до ${currentHub().genitive}.`);
-}
-
-function takeCrate() {
-  if (gameSession.run.view !== "region" || gameSession.run.battle || guardsBlocking() || !gameSession.run.explored.has(gameSession.run.point) ||
-      gameSession.run.crateLocation !== gameSession.run.point || gameSession.run.light < CRATE_PICKUP_LIGHT) return;
-  gameSession.run.light -= CRATE_PICKUP_LIGHT;
-  if (!gameSession.run.light && gameSession.run.point !== currentMap().exit) {
-    failTrip("Фонарь погас при подъёме ящика.");
-    return;
-  }
-  gameSession.run.crateLocation = "carried";
-  log(`Вы подняли ящик. Свет −${CRATE_PICKUP_LIGHT}. Теперь каждый переход дороже на ${CRATE_TRAVEL_LIGHT} свет.`);
-}
-
-function leaveCrate() {
-  const { run: state } = gameSession;
-  if (state.view !== "region" || !carryingCrate()) return;
-  state.crateLocation = state.point;
-  const patrol = state.battle?.crossing;
-  if (patrol && !state.cargo) state.battle = null;
-  const message = `Ящик оставлен в точке «${currentMap().points[state.point].name}».`;
-  log(patrol && !state.battle ? `${message} Патруль прекратил бой.` : message);
-  if (!state.battle) state.selected = state.point;
-}
-
-function clearRubble() {
-  if (gameSession.run.view !== "prologue" || gameSession.run.point !== "rubble" || !gameSession.run.explored.has("rubble") ||
-      gameSession.run.resolved.has("rubble") || gameSession.run.light < 1) return;
-  gameSession.run.light -= 1;
-  if (!gameSession.run.light) {
-    failTrip("Фонарь погас у завала.");
-    return;
-  }
-  gameSession.run.resolved.add("rubble");
-  log("Завал разобран. Открылась короткая тропа в деревню.");
 }
 
 function isLightLow() {
@@ -436,10 +47,6 @@ function isStaminaCritical() {
   return gameSession.run.stamina / MAX_STAMINA < 0.25;
 }
 
-function canDepart() {
-  return gameSession.run.health > 0 && gameSession.run.light > 0;
-}
-
 function needsHubRest() {
   return gameSession.run.health < MAX_HEALTH || needsLightRefill() || gameSession.run.stamina < MAX_STAMINA;
 }
@@ -451,136 +58,6 @@ function restAtHub() {
   state.light = state.maxLight;
   state.stamina = MAX_STAMINA;
   log(`${currentHub().restPlace} восстановлены здоровье, свет и запас сил.`);
-}
-
-function startExpedition() {
-  const { run: state } = gameSession;
-  if (state.view !== "location-map" || !Object.hasOwn(regions, state.selected) || !canDepart()) return;
-  state.region = state.selected;
-  state.view = "region";
-  state.oilUsed = false;
-  state.crateLocation = state.region === "forest" && crateQuestActive(state) ? "warehouse" : null;
-  state.point = currentMap().start;
-  state.selected = state.point;
-  state.previousPoint = null;
-  state.expedition = createExpedition(state);
-  log(`Началась вылазка в регион «${currentMap().title}».`);
-}
-
-function startFight() {
-  const { run: state } = gameSession;
-  const event = eventAt(state, state.point);
-  if (!event?.enemy || state.battle || guardsBlocking() || !state.explored.has(state.point) || state.resolved.has(state.point)) return;
-  state.battle = {
-    name: event.enemy,
-    health: ENEMY_HEALTH,
-    from: state.previousPoint,
-    intent: state.region === "quarry" ? "attack" : event.openingIntent,
-    swordStrikes: 0
-  };
-  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
-  log(`${event.enemy} вступает в бой.`);
-}
-
-function fightTurn(action, destination) {
-  const battle = gameSession.run.battle;
-  const turn = resolveCombatTurn(gameSession.run, action, destination);
-  if (!turn) return;
-  if (turn.outcome === "defeat") {
-    failTrip("Вы потеряли сознание в бою.");
-    return;
-  }
-  if (turn.outcome === "continue") {
-    log(turn.message);
-    return;
-  }
-
-  const { amuletResult } = turn;
-  gameSession.run.battle = null;
-  if (battle.crossing) {
-    gameSession.run.resolved.add(BRIDGE_PATROL);
-    gameSession.run.selected = battle.crossing;
-    const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
-    log(crossingResult);
-    moveTo(battle.crossing, crossingResult + " ");
-    if (gameSession.run.point !== battle.crossing) gameSession.run.selected = gameSession.run.point;
-    return;
-  }
-  gameSession.run.cargo += 3;
-  if (!battle.roadGuards) gameSession.run.resolved.add(gameSession.run.point);
-  gameSession.run.selected = gameSession.run.point;
-  log(`${amuletResult}Бой выигран. Получено 3 металла.`);
-}
-
-function withdraw() {
-  if (!gameSession.run.battle) return;
-  if (gameSession.run.battle.roadGuards) {
-    detourGuards();
-    return;
-  }
-  if (gameSession.run.battle.crossing) {
-    gameSession.run.battle = null;
-    gameSession.run.selected = gameSession.run.point;
-    log("Вы отошли от моста на Просеку. Патруль остался на месте.");
-    return;
-  }
-  const back = gameSession.run.battle.from;
-  const edge = links(gameSession.run.point).find(path => path.to === back);
-  if (!edge || gameSession.run.light < edge.light) return;
-  gameSession.run.battle = null;
-  moveTo(back);
-}
-
-function hideFromGuards() {
-  const { run: state } = gameSession;
-  if (state.expedition?.guards !== "approaching") return;
-  const roll = Math.random();
-  if (roll < 0.5) {
-    state.expedition.guards = null;
-    log("Вы спрятались. Стражники прошли мимо.");
-  } else if (roll < 0.65) {
-    state.expedition.guards = null;
-    log("Стражники заметили вас, но пропустили дальше.");
-  } else {
-    state.expedition.guards = "noticed";
-    log("Стражники заметили вас и преградили дорогу.");
-  }
-}
-
-function fightGuards() {
-  const { run: state } = gameSession;
-  if (!guardsBlocking()) return;
-  state.expedition.guards = null;
-  state.battle = {
-    name: ROAD_GUARDS, health: ENEMY_HEALTH, intent: state.region === "quarry" ? "attack" : "guard",
-    swordStrikes: 0, roadGuards: true
-  };
-  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
-  log("Вы вступили в бой с дорожными стражниками.");
-}
-
-function bribeGuards() {
-  const { run: state } = gameSession;
-  if (state.expedition?.guards !== "noticed" || state.cargo + state.metal < GUARD_BRIBE) return;
-  const carried = Math.min(state.cargo, GUARD_BRIBE);
-  state.cargo -= carried;
-  state.metal -= GUARD_BRIBE - carried;
-  state.expedition.guards = null;
-  log(`Стражники пропустили вас за ${GUARD_BRIBE} металла.`);
-}
-
-function canDetourGuards() {
-  const { run: state } = gameSession;
-  return state.light > GUARD_DETOUR_LIGHT || (state.light === GUARD_DETOUR_LIGHT && state.point === currentMap().exit);
-}
-
-function detourGuards() {
-  const { run: state } = gameSession;
-  if ((!guardsBlocking() && !state.battle?.roadGuards) || !canDetourGuards()) return;
-  state.light -= GUARD_DETOUR_LIGHT;
-  state.expedition.guards = null;
-  state.battle = null;
-  log(`Вы обошли стражников. Свет −${GUARD_DETOUR_LIGHT}.`);
 }
 
 function applyUpgrade() {
@@ -621,28 +98,14 @@ function equipAmulet() {
   log(`Экипирован ${AMULET_NAME.toLowerCase()}.`);
 }
 
-function canUseOil() {
-  const { run: state } = gameSession;
-  return state.view === "region" && state.equipment === "oil" && !state.oilUsed && state.light < state.maxLight;
-}
-
-function useOil() {
-  const { run: state } = gameSession;
-  if (!canUseOil()) return;
-  const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
-  state.light += restored;
-  state.oilUsed = true;
-  log(`Вы долили масло в фонарь. Свет +${restored}.`);
-}
-
 function isRegionalDestination(id) {
   return Object.hasOwn(regions, id) || Object.hasOwn(SETTLEMENTS, id);
 }
 
 function select(value) {
   const { run: state } = gameSession;
-  if (state.battle || expeditionDecisionRequired()) return;
-  const points = currentMap()?.points;
+  if (state.battle || expeditionDecisionRequired(state)) return;
+  const points = currentMap(state)?.points;
   if (state.view === "location-map" ? isRegionalDestination(value) : points && Object.hasOwn(points, value)) {
     state.selected = value;
   }
@@ -650,26 +113,26 @@ function select(value) {
 
 const actions = {
   select,
-  move: moveTo,
-  explore: explorePoint,
-  searchCache: () => resolveCache(true),
-  skipCache: () => resolveCache(false),
-  clear: clearRubble,
-  collect,
-  takeAmulet,
-  takeCrate,
-  leaveCrate,
-  fight: startFight,
-  hideFromGuards,
-  fightGuards,
-  bribeGuards,
-  detourGuards,
-  quarryStep: cell => fightTurn("step", cell),
-  quarrySkip: () => fightTurn("skip"),
-  strike: () => fightTurn("strike"),
-  flare: () => fightTurn("flare"),
-  recoverStamina: () => fightTurn("rest"),
-  withdraw,
+  move: to => moveTo(gameSession.run, to),
+  explore: () => explorePoint(gameSession.run),
+  searchCache: () => resolveCache(gameSession.run, true),
+  skipCache: () => resolveCache(gameSession.run, false),
+  clear: () => clearRubble(gameSession.run),
+  collect: () => collect(gameSession.run),
+  takeAmulet: () => takeAmulet(gameSession.run),
+  takeCrate: () => takeCrate(gameSession.run),
+  leaveCrate: () => leaveCrate(gameSession.run),
+  fight: () => startFight(gameSession.run),
+  hideFromGuards: () => hideFromGuards(gameSession.run),
+  fightGuards: () => fightGuards(gameSession.run),
+  bribeGuards: () => bribeGuards(gameSession.run),
+  detourGuards: () => detourGuards(gameSession.run),
+  quarryStep: cell => fightTurn(gameSession.run, "step", cell),
+  quarrySkip: () => fightTurn(gameSession.run, "skip"),
+  strike: () => fightTurn(gameSession.run, "strike"),
+  flare: () => fightTurn(gameSession.run, "flare"),
+  recoverStamina: () => fightTurn(gameSession.run, "rest"),
+  withdraw: () => withdraw(gameSession.run),
   locationMap: () => {
     if (gameSession.run.view === "settlement") {
       gameSession.run.view = "location-map";
@@ -681,10 +144,10 @@ const actions = {
     gameSession.run.selected = hasLens() && !gameSession.run.hookCrafted ? "quarry" : gameSession.run.region;
   },
   visitSettlement: id => visitSettlement(gameSession.run, id),
-  enter: startExpedition,
-  return: finishExpedition,
+  enter: () => startExpedition(gameSession.run),
+  return: () => finishExpedition(gameSession.run),
   camp: () => {
-    if (gameSession.run.view === "region") finishExpedition();
+    if (gameSession.run.view === "region") finishExpedition(gameSession.run);
     else if (["location-map", "camp", "settlement"].includes(gameSession.run.view)) {
       gameSession.run.view = "camp";
       gameSession.run.campSection = null;
@@ -699,16 +162,16 @@ const actions = {
   craft: craftHook,
   equip,
   equipAmulet,
-  oil: useOil
+  oil: () => useOil(gameSession.run)
 };
 
 function describeMap() {
   const { run: state } = gameSession;
-  const map = currentMap();
+  const map = currentMap(state);
   const point = map.points[state.selected];
   const current = state.point === state.selected;
-  const edge = links(state.point, map).find(path => path.to === state.selected);
-  const blocked = edge && routeBlocked(edge.kind);
+  const edge = links(state, state.point, map).find(path => path.to === state.selected);
+  const blocked = edge && routeBlocked(state, edge.kind);
   const resolved = state.resolved.has(state.selected);
   const explored = state.explored.has(state.selected);
   const buttons = [];
@@ -721,12 +184,12 @@ function describeMap() {
   if (crate) text = `В ящике ${CRATE_METAL} металла. Пока вы его несёте, каждый переход стоит на ${CRATE_TRAVEL_LIGHT} свет больше.`;
 
   if (state.view === "region") {
-    const back = routeToExit(map);
+    const back = routeToExit(state, map);
     rows.push(["До выхода", back.light ? lightAmount(back.light) : "Вы у выхода", back.light > state.light ? "danger" : ""]);
-    const loot = expeditionLoot();
+    const loot = expeditionLoot(state);
     rows.push(["Добыча на руках", loot || "Пусто", loot ? "good" : ""]);
     if (crate) {
-      const loadedBack = routeToExit(map, { from: state.selected, loaded: true }).light;
+      const loadedBack = routeToExit(state, map, { from: state.selected, loaded: true }).light;
       rows.push(["До выхода с ящиком", lightAmount(loadedBack)]);
       if (current) {
         const total = CRATE_PICKUP_LIGHT + loadedBack;
@@ -734,7 +197,7 @@ function describeMap() {
       }
     }
     if (state.region === "quarry" && state.selected === "shaft") {
-      rows.push(hookEquipped() ? ["Короткий спуск к выходу", "1 свет", "good"] : ["Короткий спуск к выходу", "Нужен крюк"]);
+      rows.push(hookEquipped(state) ? ["Короткий спуск к выходу", "1 свет", "good"] : ["Короткий спуск к выходу", "Нужен крюк"]);
       if (current && rope) {
         const total = 1 + back.light;
         rows.push(["Сбор и путь к выходу", lightAmount(total), total > state.light ? "danger" : ""]);
@@ -779,8 +242,8 @@ function describeMap() {
     if (edge.kind === "descent") label = blocked ? "Для спуска нужен крюк" : "Спуститься с крюком";
     if (edge.kind === "bridge") {
       label = blocked ? "Мост разрушен" : "Перейти по мосту";
-      if (!blocked && isLoadedBridgeReturn(edge)) {
-        if (bridgePatrolWaiting()) {
+      if (!blocked && isLoadedBridgeReturn(state, edge)) {
+        if (bridgePatrolWaiting(state)) {
           label = "Вступить в бой с патрулём";
           rows.push(["Обратный переход", "Бой с патрулём", "danger"]);
         } else if (!state.crateDelivered) {
@@ -797,7 +260,7 @@ function describeMap() {
   }
 
   const canLeave = state.view === "region" && state.point === map.exit;
-  if (canLeave) buttons.push(button(`Вернуться ${currentHub().to}`, "return", { primary: current && explored && !crate, detail: expeditionLoot() }));
+  if (canLeave) buttons.push(button(`Вернуться ${currentHub().to}`, "return", { primary: current && explored && !crate, detail: expeditionLoot(state) }));
 
   if (current && explored && resolved && !crate && !amulet) text = "Здесь всё собрано. Выберите следующий переход.";
   else if (state.view === "region" && explored && !event && !crate) text = "Здесь ничего не обнаружено.";
@@ -807,9 +270,9 @@ function describeMap() {
     buttons.push(button("К текущей точке", "select", { value: state.point }));
   }
 
-  const directions = current ? links(state.point, map).map(edge => {
+  const directions = current ? links(state, state.point, map).map(edge => {
     let detail = `${edge.light}`;
-    if (routeBlocked(edge.kind)) detail = "Закрыто";
+    if (routeBlocked(state, edge.kind)) detail = "Закрыто";
     else if (state.view === "region") detail = resourceCost("light", lightAmount(edge.light));
     return button(map.points[edge.to].name, "select", { value: edge.to, detail });
   }) : [];
@@ -840,7 +303,7 @@ function describeQuests() {
   };
   if (!trail.done) return [trail];
 
-  const metal = carriedMetal();
+  const metal = carriedMetal(state);
   const lensReady = state.recovered && state.metal >= UPGRADE_COST;
   const lensDelivery = metal > 0 && state.metal + metal >= UPGRADE_COST;
   const lensTarget = lensReady || lensDelivery ? { campSection: hub.lensSection, action: "upgrade" } : { explore: true };
@@ -875,14 +338,14 @@ function describeQuests() {
     },
     {
       id: "supplies", title: "Дорога снабжения", done: state.crateDelivered,
-      status: state.crateDelivered ? "Выполнено" : carryingCrate() ? "Доставка ящика"
+      status: state.crateDelivered ? "Выполнено" : carryingCrate(state) ? "Доставка ящика"
         : droppedCrate || state.bridgeRestored ? "Поиск ящика" : "Подготовка",
       text: state.crateDelivered ? `Первый ящик доставлен ${hub.to}. Теперь мост охраняет патруль.`
-        : carryingCrate() ? `Донесите ящик до выхода и вернитесь ${hub.to}.`
+        : carryingCrate(state) ? `Донесите ящик до выхода и вернитесь ${hub.to}.`
           : droppedCrate ? `Заберите оставленный ящик в точке «${droppedCrate.name}».`
             : state.bridgeRestored ? `Доставьте ящик с Дальнего склада ${hub.to}.`
               : `Восстановите мост к Просеке ${village ? "у кузнеца " : ""}за ${BRIDGE_COST} металла, затем доставьте ящик с Дальнего склада.`,
-      target: carryingCrate() ? { campSection: "storage" } : droppedCrate || state.bridgeRestored ? crateTarget : bridgeTarget
+      target: carryingCrate(state) ? { campSection: "storage" } : droppedCrate || state.bridgeRestored ? crateTarget : bridgeTarget
     }
   ];
 }
@@ -895,28 +358,28 @@ function describeLocationMap() {
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
     if (!state.amulet) rows.push(["Артефакт", "Нижний склад"]);
-    if (hookEquipped()) rows.push(["Спуск из штольни", "Открыт", "good"]);
+    if (hookEquipped(state)) rows.push(["Спуск из штольни", "Открыт", "good"]);
     else if (state.hookCrafted) rows.push(["Спуск из штольни", "Нужен крюк"]);
     else if (ropeQuestActive(state)) rows.push(["Нижняя штольня", "Трос · маршрут на 7 ед. света"]);
   } else {
     rows.push(["Мост к Просеке", state.bridgeRestored ? "Восстановлен" : "Разрушен", state.bridgeRestored ? "good" : ""]);
     if (crateQuestActive(state)) rows.push(["Дальний склад", `Квестовый ящик · ${CRATE_METAL} металла`]);
-    if (bridgePatrolWaiting()) rows.push(["Патруль на мосту", "Перехватывает добычу на обратном пути", "danger"]);
+    if (bridgePatrolWaiting(state)) rows.push(["Патруль на мосту", "Перехватывает добычу на обратном пути", "danger"]);
   }
   return {
     preview: state.selected,
     title: region.title,
-    text: canDepart() ? region.text : `Для вылазки нужно восстановить свет и здоровье ${hub.restPlace.toLowerCase()}.`,
+    text: canDepart(state) ? region.text : `Для вылазки нужно восстановить свет и здоровье ${hub.restPlace.toLowerCase()}.`,
     rows,
     buttons: [
-      button("Войти в локацию", "enter", { primary: true, disabled: !canDepart() }),
+      button("Войти в локацию", "enter", { primary: true, disabled: !canDepart(state) }),
       button(`Назад ${hub.to}`, "camp")
     ]
   };
 }
 
 function describeCache() {
-  const { light: back } = routeToExit();
+  const { light: back } = routeToExit(gameSession.run);
   const canSearch = gameSession.run.light > CACHE_LIGHT_COST;
   const note = !canSearch ? "После обыска фонарь погаснет"
     : gameSession.run.light - CACHE_LIGHT_COST < back ? "Света может не хватить на обратный путь" : "";
@@ -945,7 +408,7 @@ function describeGuards() {
   } else {
     buttons.unshift(button("Спрятаться", "hideFromGuards", { primary: true }));
   }
-  const canDetour = canDetourGuards();
+  const canDetour = canDetourGuards(state);
   const detourNote = state.light < GUARD_DETOUR_LIGHT ? "Недостаточно света" : "Не хватит света на путь к выходу";
   buttons.push(button("Обойти стражу", "detourGuards", {
     detail: resourceCost("light", lightAmount(GUARD_DETOUR_LIGHT)), disabled: !canDetour, note: canDetour ? "" : detourNote
@@ -955,8 +418,8 @@ function describeGuards() {
 
 function battleViewOptions() {
   return {
-    retreat: links(gameSession.run.point).find(edge => edge.to === gameSession.run.battle.from),
-    guardDetour: { light: GUARD_DETOUR_LIGHT, allowed: canDetourGuards() }
+    retreat: links(gameSession.run, gameSession.run.point).find(edge => edge.to === gameSession.run.battle.from),
+    guardDetour: { light: GUARD_DETOUR_LIGHT, allowed: canDetourGuards(gameSession.run) }
   };
 }
 
@@ -971,7 +434,7 @@ function renderOilAction() {
   if (state.view !== "region" || state.equipment !== "oil") return "";
   const restored = Math.min(OIL_LIGHT, state.maxLight - state.light);
   const detail = state.oilUsed ? "Пусто" : restored ? `Свет +${restored}` : "Фонарь полон";
-  return button("Долить масло", "oil", { detail, disabled: !canUseOil() });
+  return button("Долить масло", "oil", { detail, disabled: !canUseOil(state) });
 }
 
 function heroViewOptions(hub = currentHub()) {
@@ -981,9 +444,9 @@ function heroViewOptions(hub = currentHub()) {
 function renderDetails() {
   const { run: state } = gameSession;
   const body = elements["details-body"];
-  if (pendingExpeditionEvent()) {
-    const map = currentMap();
-    const { light } = routeToExit(map);
+  if (pendingExpeditionEvent(state)) {
+    const map = currentMap(state);
+    const { light } = routeToExit(state, map);
     body.innerHTML = `<header class="details-heading">
       <div class="kicker">Вы здесь</div>
       <div class="details-title"><h3>${map.points[state.point].name}</h3></div>
@@ -1022,9 +485,9 @@ function renderDetails() {
   }
 
   let details;
-  if (state.battle) details = describeBattle(state, routeToExit(), battleViewOptions());
-  else if (guardsBlocking()) details = describeGuards();
-  else if (cacheAwaitingChoice()) details = describeCache();
+  if (state.battle) details = describeBattle(state, routeToExit(state), battleViewOptions());
+  else if (guardsBlocking(state)) details = describeGuards();
+  else if (cacheAwaitingChoice(state)) details = describeCache();
   else if (inCamp) details = describeCamp(hub);
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
@@ -1032,7 +495,7 @@ function renderDetails() {
   if (state.equipment && (state.view === "location-map" || state.view === "region")) {
     details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
   }
-  if (carryingCrate() && !cacheAwaitingChoice()) {
+  if (carryingCrate(state) && !cacheAwaitingChoice(state)) {
     details.rows.push(["Ящик", `Переходы +${CRATE_TRAVEL_LIGHT} свет`]);
     details.buttons.push(button("Оставить ящик", "leaveCrate"));
   }
@@ -1057,7 +520,7 @@ function questHintPoints(target) {
   if (scene === "world-map") return ["locationMap"];
   if (scene === "camp") {
     if (target.campSection) return [hubSpotSection(target.campSection), target.campSection];
-    if (!canDepart()) return ["fire"];
+    if (!canDepart(state)) return ["fire"];
     return [currentHub().id === "village" ? "locationMap" : "worldMap"];
   }
   if (scene === "location-map") {
@@ -1067,7 +530,7 @@ function questHintPoints(target) {
   }
   if (scene === "prologue") return target.sites?.prologue ?? [];
   if (scene === "region") {
-    if (expeditionDecisionRequired()) return [];
+    if (expeditionDecisionRequired(state)) return [];
     if (target.explore) {
       return [...state.explored].filter(id => {
         const event = eventAt(state, id);
@@ -1076,7 +539,7 @@ function questHintPoints(target) {
     }
     const points = target.sites?.[state.region];
     if (points?.length) return points;
-    const exit = currentMap().exit;
+    const exit = currentMap(state).exit;
     return state.point === exit ? [exit, "return"] : [exit];
   }
   return [];
@@ -1107,7 +570,7 @@ function renderQuestHints(target = trackedQuest()?.target) {
 
 function nextStepControl(points, actions, pins, spots, workshopAction) {
   const { run: state } = gameSession;
-  if (expeditionDecisionRequired()) return null;
+  if (expeditionDecisionRequired(state)) return null;
   if (workshopAction) return workshopAction;
   const scene = elements.scene.dataset.scene;
   if (scene === "settlement") return null;
@@ -1118,7 +581,7 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
 
   if (scene === "camp") {
     const spot = spots.find(control => points.includes(control.dataset.campSection))
-      ?? (!canDepart() ? spots.find(control => control.dataset.campSection === "fire") : null);
+      ?? (!canDepart(state) ? spots.find(control => control.dataset.campSection === "fire") : null);
     if (spot && spot.dataset.campSection !== state.campSection) return spot;
     return actions.find(control => control.dataset.action === "hubSection" && points.includes(control.dataset.value))
       ?? (points.includes("locationMap") ? findAction("locationMap") : null)
@@ -1131,11 +594,11 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
   }
   if (scene !== "prologue" && scene !== "region") return primary ?? actions[0];
 
-  const map = currentMap();
+  const map = currentMap(state);
   const goals = points.filter(point => Object.hasOwn(map.points, point));
-  const canTravel = edge => !routeBlocked(edge.kind)
+  const canTravel = edge => !routeBlocked(state, edge.kind)
     && (edge.light < state.light || (edge.light === state.light && edge.to === map.exit));
-  const linksFromHere = links(state.point, map).filter(canTravel);
+  const linksFromHere = links(state, state.point, map).filter(canTravel);
   const selectPoint = point => findAction("select", point) ?? pins.find(control => control.dataset.value === point);
 
   if (points.includes("return")) return findAction("return");
@@ -1145,7 +608,7 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
     return selectPoint(state.point);
   }
   if (goals.length && !goals.includes(state.point)) {
-    const route = routeToPoints(map, goals);
+    const route = routeToPoints(state, map, goals);
     const edge = linksFromHere.find(link => link.to === route?.next);
     const canReachGoal = route && (route.light < state.light || (route.light === state.light && route.point === map.exit));
     if (edge && canReachGoal) return findAction("move", edge.to) ?? selectPoint(edge.to);
@@ -1161,11 +624,12 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
 }
 
 function currentMapPaths(map) {
-  return describeMapPaths(map, gameSession.run, { surcharge: routeSurcharge(), isBlocked: routeBlocked });
+  const { run: state } = gameSession;
+  return describeMapPaths(map, state, { surcharge: routeSurcharge(carryingCrate(state)), isBlocked: kind => routeBlocked(state, kind) });
 }
 
 function drawCurrentMapRoutes() {
-  const map = uiState.worldMapOpen || gameSession.run.battle ? null : currentMap();
+  const map = uiState.worldMapOpen || gameSession.run.battle ? null : currentMap(gameSession.run);
   drawMapRoutes(elements.routes, map, map ? currentMapPaths(map) : []);
 }
 
@@ -1176,24 +640,24 @@ function renderCurrentMap(scene, map, hub) {
   if (scene === "world-map") {
     pins = renderWorldPins();
   } else if (scene === "location-map") {
-    pins = renderLocationMapPins(state.selected, hub, SETTLEMENTS, bridgePatrolWaiting());
+    pins = renderLocationMapPins(state.selected, hub, SETTLEMENTS, bridgePatrolWaiting(state));
   } else if (map) {
     const expedition = map !== prologue;
-    const markers = expedition ? Object.fromEntries(Object.keys(map.points).map(id => [id, expeditionMarker(id)])) : {};
-    const guards = expedition && guardsBlocking();
-    const patrol = bridgePatrolWaiting();
+    const markers = expedition ? Object.fromEntries(Object.keys(map.points).map(id => [id, expeditionMarker(state, id)])) : {};
+    const guards = expedition && guardsBlocking(state);
+    const patrol = bridgePatrolWaiting(state);
     pins = renderMapPins(map, state, {
       paths: currentMapPaths(map),
       markers,
-      selectionLocked: expeditionDecisionRequired(),
+      selectionLocked: expeditionDecisionRequired(state),
       patrol,
-      guardRoute: guards ? routeToExit(map) : null,
+      guardRoute: guards ? routeToExit(state, map) : null,
       guardStage: state.expedition?.guards
     });
     legend = renderMapLegend(map, {
       markers,
       guardLabel: guards ? ROAD_GUARDS : "",
-      canDescend: hookEquipped(),
+      canDescend: hookEquipped(state),
       bridgeRestored: state.bridgeRestored,
       hub,
       patrol
@@ -1205,7 +669,7 @@ function renderCurrentMap(scene, map, hub) {
 
 function renderScene() {
   const { run: state } = gameSession;
-  const map = uiState.worldMapOpen ? null : currentMap();
+  const map = uiState.worldMapOpen ? null : currentMap(state);
   const battle = uiState.worldMapOpen ? null : state.battle;
   const scene = uiState.worldMapOpen ? "world-map" : battle ? "combat" : state.view;
   const changedScreen = elements.scene.dataset.scene !== scene || elements["hero-panel"].hidden === uiState.heroOpen;
@@ -1263,15 +727,15 @@ function closeCampSection() {
 function render(options) {
   const { run: state } = gameSession;
   updateUIForRun(uiState, state, options);
-  renderNavigation(elements, state, currentHub(), uiState, canReturnToHub());
-  renderHud(elements.hud, state, { lightLow: isLightLow(), carried: carriedMetal() });
+  renderNavigation(elements, state, currentHub(), uiState, canReturnToHub(state));
+  renderHud(elements.hud, state, { lightLow: isLightLow(), carried: carriedMetal(state) });
   renderScene();
   renderCombatHud();
   renderDetails();
-  renderObjective(elements.objective, state, currentHub(), { lookingForRope: ropeQuestActive(state), carryingCrate: carryingCrate() });
+  renderObjective(elements.objective, state, currentHub(), { lookingForRope: ropeQuestActive(state), carryingCrate: carryingCrate(state) });
   renderQuestJournal();
   renderProgressButton(progressMode);
-  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
+  const latest = pendingExpeditionEvent(state) ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
   renderExpeditionEvent();
 }
@@ -1302,10 +766,10 @@ elements.details.addEventListener("click", event => {
 });
 
 function setHeroOpen(open) {
-  if (pendingExpeditionEvent()) return;
+  if (pendingExpeditionEvent(gameSession.run)) return;
   uiState.heroOpen = open;
   uiState.selectedHeroSlot = null;
-  renderNavigation(elements, gameSession.run, currentHub(), uiState, canReturnToHub());
+  renderNavigation(elements, gameSession.run, currentHub(), uiState, canReturnToHub(gameSession.run));
   renderScene();
   renderDetails();
   renderQuestHints();
@@ -1314,14 +778,15 @@ function setHeroOpen(open) {
 }
 
 async function performAction(action, value) {
-  if (uiState.quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle(gameSession.run) && action === "worldMap")) return false;
+  if (uiState.quarryAnimationPlaying || pendingExpeditionEvent(gameSession.run) || (isQuarryBattle(gameSession.run) && action === "worldMap")) return false;
   if (action === "worldMap" && gameSession.run.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
     const strikeBattle = action === "strike" && isQuarryBattle(gameSession.run) ? gameSession.run.battle : null;
     const strikes = strikeBattle?.swordStrikes;
     const parry = strikeBattle?.intent === "guard";
-    actions[action](value);
+    const result = actions[action](value);
+    if (result?.nextRun) gameSession.replaceRun(result.nextRun);
     saveProgress(true);
     if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(elements, uiState, parry);
     const changingEquipment = action === "equip" || action === "equipAmulet";
@@ -1331,15 +796,12 @@ async function performAction(action, value) {
 }
 
 function renderExpeditionEvent() {
-  const stage = pendingExpeditionEvent();
+  const stage = pendingExpeditionEvent(gameSession.run);
   renderExpeditionDialog(elements, stage, EXPEDITION_NOTICES[stage]);
 }
 
 function confirmExpeditionEvent() {
-  const stage = pendingExpeditionEvent();
-  if (!stage) return;
-  if (stage === "cache") gameSession.run.expedition.acknowledgedCache = true;
-  else gameSession.run.expedition.acknowledgedGuards = stage;
+  if (!acknowledgeExpeditionEvent(gameSession.run)) return;
   elements["expedition-event-dialog"].close();
   saveProgress();
   renderDetails();
@@ -1360,7 +822,7 @@ bindQuestJournal(elements, { readJournal: () => uiState.questJournal, readQuests
 bindExpeditionDialog(elements, { refreshDialog: renderExpeditionEvent, confirmEvent: confirmExpeditionEvent });
 bindDepartureDialog(elements, { performAction, canChooseDeparture: () => gameSession.run.view === "location-map" });
 bindActionControls(elements, {
-  performAction, readGame: () => gameSession.run, pendingEvent: pendingExpeditionEvent,
+  performAction, readGame: () => gameSession.run, pendingEvent: () => pendingExpeditionEvent(gameSession.run),
   warnBeforeDeparture: () => renderDepartureWarning(elements, gameSession.run, currentHub(), {
     lightLow: needsLightRefill(), staminaLow: needsStaminaRest()
   })

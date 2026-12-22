@@ -195,7 +195,7 @@ function openProgressMenu() {
   const checkpointLabel = checkpoint?.label === "Последний лагерь" ? currentHub(checkpoint.game.region).title : checkpoint?.label;
   renderProgressDialog({
     mode: progressMode, checkpointLabel, checkpoints: DEVELOPER_CHECKPOINTS, game: gameSession.run,
-    healthMin: currentMap() ? 1 : 0, fields: EDITABLE_RESOURCES, warning: storageWarning
+    healthMin: currentMap(gameSession.run) ? 1 : 0, fields: EDITABLE_RESOURCES, warning: storageWarning
   });
 }
 
