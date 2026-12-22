@@ -18,10 +18,18 @@
       readMode() {
         return getStorage().getItem(PROGRESS_KEY + ".mode");
       },
-      writeSlot(mode, serialized) {
+      writeSlot(mode, serialized, { backup = null } = {}) {
         const storage = getStorage();
         const key = PROGRESS_KEY + "." + mode;
-        if (storage.getItem(key) !== lastWrittenSave[mode]) return false;
+        const previous = lastWrittenSave[mode];
+        if (storage.getItem(key) !== previous) return false;
+        if (backup !== null) {
+          const backupKey = key + ".corrupt-backup";
+          if (storage.getItem(backupKey) !== backup) {
+            storage.setItem(backupKey, backup);
+            if (storage.getItem(key) !== previous) return false;
+          }
+        }
         storage.setItem(key, serialized);
         lastWrittenSave[mode] = serialized;
         storage.setItem(PROGRESS_KEY + ".mode", mode);
