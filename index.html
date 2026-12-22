@@ -6,6 +6,14 @@
   <meta name="theme-color" content="#17110e">
   <title>Chronicle of the Dark Lands</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="src/map/data.js" defer></script>
+  <script src="src/map/routes.js" defer></script>
+  <script src="src/map/view.js" defer></script>
+  <script src="src/combat/quarry-board.js" defer></script>
+  <script src="src/combat/rules.js" defer></script>
+  <script src="src/combat/view.js" defer></script>
+  <script src="src/settlements/model.js" defer></script>
+  <script src="src/settlements/view.js" defer></script>
   <script src="progress.js" defer></script>
   <script src="game.js" defer></script>
 </head>
@@ -103,7 +111,7 @@
                 <span class="village-spot-highlight" aria-hidden="true"></span>
                 <span class="camp-spot-area" aria-hidden="true"></span>
                 <button class="camp-spot" type="button" data-camp-section="fire" aria-controls="details" aria-pressed="false">
-                  Таверна
+                  <span class="village-plaque-label">Таверна</span>
                   <span class="camp-rest-hints">
                     <span class="stat-icon camp-rest-hint" data-rest-hint="light" hidden>
                       <img src="assets/resources/light.png" alt="Пополнить фонарь в таверне" width="96" height="96">
@@ -117,24 +125,24 @@
               <div class="camp-hotspot village-hotspot-craft">
                 <span class="village-spot-highlight" aria-hidden="true"></span>
                 <span class="camp-spot-area" aria-hidden="true"></span>
-                <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false">Ремесленник</button>
+                <button class="camp-spot" type="button" data-camp-section="workshop" aria-controls="details" aria-pressed="false"><span class="village-plaque-label">Ремесленник</span></button>
               </div>
               <div class="camp-hotspot village-hotspot-forge">
                 <span class="village-spot-highlight" aria-hidden="true"></span>
                 <span class="camp-spot-area" aria-hidden="true"></span>
-                <button class="camp-spot" type="button" data-camp-section="forge" aria-controls="details" aria-pressed="false">Кузнец</button>
+                <button class="camp-spot" type="button" data-camp-section="forge" aria-controls="details" aria-pressed="false"><span class="village-plaque-label">Кузнец</span></button>
               </div>
               <div class="camp-hotspot village-hotspot-alchemist">
                 <span class="village-spot-highlight" aria-hidden="true"></span>
                 <span class="camp-spot-area" aria-hidden="true"></span>
-                <button class="camp-spot" type="button" data-camp-section="alchemist" aria-controls="details" aria-pressed="false">Алхимик</button>
+                <button class="camp-spot" type="button" data-camp-section="alchemist" aria-controls="details" aria-pressed="false"><span class="village-plaque-label">Алхимик</span></button>
               </div>
               <button class="village-region-exit" id="village-region-exit" type="button" data-action="locationMap" data-value="" aria-controls="scene">
                 <span class="village-spot-highlight" aria-hidden="true"></span>
                 <span class="camp-spot-area" aria-hidden="true"></span>
                 <span class="camp-spot village-region-label">
                   <span class="atlas-icon forest" aria-hidden="true"></span>
-                  <span id="village-region-name"></span>
+                  <span id="village-region-name" class="village-plaque-label"></span>
                 </span>
               </button>
             </div>

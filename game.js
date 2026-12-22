@@ -1,200 +1,6 @@
 "use strict";
 
 const BASE_LIGHT = 5;
-const MAX_HEALTH = 8;
-const MAX_STAMINA = 6;
-const STRIKE_STAMINA = 1;
-const FLARE_STAMINA = 2;
-const REST_STAMINA = 2;
-const ENEMY_HEALTH = 8;
-const ENEMY_DAMAGE = 4;
-const STRIKE_DAMAGE = 3;
-const FLARE_DAMAGE = 4;
-const GUARD_REDUCTION = 2;
-const ENEMY_INTENTS = {
-  attack: { title: "Готовит удар", detail: `Нанесёт ${ENEMY_DAMAGE} урона` },
-  guard: { title: "Защищается", detail: `Получит на ${GUARD_REDUCTION} урона меньше` }
-};
-const QUARRY_ATTACK_RANGE = 3;
-const QUARRY_ART_WIDTH = 1672;
-const QUARRY_ART_HEIGHT = 941;
-const QUARRY_START = { heroHex: "floor:4,6", enemyHex: "floor:6,4" };
-const QUARRY_LEVEL_NAMES = { floor: "Нижняя площадка", terrace: "Верхняя площадка", ramp: "Пандус" };
-
-// In the approved artwork each column has a different set of horizontal edges.
-// Each edge is [left x, right x, y, optional right y] in source pixels.
-// Rows list the walkable cells. The other edges align adjoining polygons.
-const QUARRY_FLOOR_COLUMNS = [
-  { rows: [2, 3, 4], edges: [[55, 138, 213], [55, 138, 278], [58, 138, 344], [54, 134, 416],
-    [55, 134, 491], [52, 132, 569], [52, 130, 650], [52, 130, 734], [52, 130, 815]] },
-  { rows: [1, 2, 3, 4, 5, 6, 7], edges: [[174, 250, 182], [172, 249, 245], [173, 247, 309],
-    [171, 246, 380], [169, 246, 452], [168, 245, 529], [168, 244, 613], [166, 245, 694], [166, 244, 773], [166, 244, 852]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7], edges: [[284, 356, 213], [282, 355, 278], [282, 353, 344, 347],
-    [279, 351, 416], [279, 350, 491], [277, 349, 569], [277, 349, 653], [277, 350, 733], [277, 351, 814]] },
-  { rows: [0, 1, 2, 5, 6, 7, 8], edges: [[389, 463, 182], [387, 464, 248, 250], [390, 462, 315, 318],
-    [387, 461, 383, 389], [385, 461, 454], [386, 464, 530], [386, 464, 615], [387, 465, 693], [388, 465, 773], [389, 467, 852]] },
-  { rows: [0, 1, 4, 5, 6, 7, 8], edges: [[499, 576, 216, 218], [500, 575, 286], [499, 575, 358],
-    [497, 576, 434], [499, 576, 505], [501, 576, 581], [502, 576, 654], [501, 578, 733], [502, 577, 814], [504, 579, 892]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7, 8], edges: [[610, 684, 184], [607, 685, 251], [608, 686, 322],
-    [608, 686, 395], [609, 686, 471], [608, 686, 545], [608, 686, 618], [609, 687, 694], [610, 686, 774], [610, 689, 852]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7, 8], edges: [[717, 794, 216, 218], [718, 795, 286], [720, 796, 358],
-    [721, 797, 433], [721, 798, 508], [722, 798, 581], [722, 800, 654], [723, 800, 733], [723, 800, 814], [724, 800, 891]] },
-  { rows: [0, 1, 6, 7, 8], edges: [[828, 901, 183], [825, 902, 250], [827, 903, 322],
-    [828, 904, 396], [830, 905, 473], [831, 909, 546], [832, 913, 617], [835, 917, 694], [837, 918, 773], [838, 919, 853]] },
-  { rows: [6, 7], edges: [[932, 1008, 217], [935, 1011, 285], [939, 1016, 358],
-    [942, 1019, 432], [945, 1024, 507], [948, 1027, 581], [951, 1032, 653], [952, 1032, 733], [953, 1035, 813], [955, 1036, 893]] },
-  { rows: [7, 8], edges: [null, null, null, null, null, [1064, 1142, 544],
-    [1065, 1145, 617], [1067, 1150, 694], [1070, 1151, 773], [1072, 1151, 852]] },
-  { rows: [7], edges: [null, null, null, null, null, null,
-    [1183, 1264, 653], [1185, 1266, 733], [1188, 1268, 812], [1190, 1270, 892]] },
-  { rows: [7], edges: [null, null, null, null, null, null, null,
-    [1300, 1384, 693], [1303, 1384, 773], [1305, 1385, 851]] },
-  { rows: [], edges: [null, null, null, null, null, null, null, [1420, 1500, 732], [1421, 1502, 811]] }
-];
-const QUARRY_TERRACE_COLUMNS = [
-  { rows: [], edges: [[927, 1007, 216], [932, 1008, 282], [936, 1009, 349], [936, 1011, 419]] },
-  { rows: [2, 3], edges: [[1036, 1105, 181], [1029, 1100, 247], [1028, 1098, 315],
-    [1029, 1100, 383], [1037, 1106, 450]] },
-  { rows: [0, 1, 2, 3], edges: [[1135, 1201, 215], [1130, 1199, 281], [1132, 1200, 348],
-    [1135, 1207, 417], [1137, 1207, 489]] },
-  { rows: [0, 1, 2, 3], edges: [[1233, 1300, 182], [1232, 1301, 248], [1234, 1308, 315],
-    [1238, 1310, 386], [1246, 1316, 460]] },
-  { rows: [0, 1, 2, 3], edges: [[1329, 1403, 216], [1334, 1418, 285, 286], [1341, 1424, 353, 355],
-    [1349, 1435, 426, 430], [1355, 1446, 500]] },
-  { rows: [1, 2, 3, 4], edges: [[1441, 1510, 183], [1446, 1525, 251], [1454, 1538, 321],
-    [1463, 1548, 397], [1479, 1560, 472], [1491, 1566, 552]] },
-  { rows: [2], edges: [[1553, 1621, 216], [1559, 1639, 286], [1566, 1648, 370],
-    [1579, 1650, 445], [1586, 1662, 506]] },
-  { rows: [], edges: [null, null, null, [1670, 1672, 408]] }
-];
-
-function makeQuarryHex(level, col, row, points) {
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  const width = Math.max(...xs) - left;
-  const height = Math.max(...ys) - top;
-  const x = xs.reduce((sum, value) => sum + value, 0) / xs.length;
-  const y = ys.reduce((sum, value) => sum + value, 0) / ys.length;
-  return { id: `${level}:${col},${row}`, level, col, row, q: col, r: row - Math.ceil(col / 2),
-    x, y, left, top, width, height, points };
-}
-
-function traceQuarryColumns(level, columns) {
-  return columns.flatMap(({ rows, edges }, col) => rows.map(row => {
-    const [left, right, y, rightY = y] = edges[row];
-    const [bottomLeft, bottomRight, bottomY, bottomRightY = bottomY] = edges[row + 1];
-    const neighborRow = row + 1 - col % 2;
-    const leftEdge = columns[col - 1]?.edges[neighborRow];
-    const rightEdge = columns[col + 1]?.edges[neighborRow];
-    const leftTip = leftEdge ? [leftEdge[1], leftEdge[3] ?? leftEdge[2]] : [left - (right - left) / 2, (y + bottomY) / 2];
-    const rightTip = rightEdge ? [rightEdge[0], rightEdge[2]] : [right + (right - left) / 2, (rightY + bottomRightY) / 2];
-    return makeQuarryHex(level, col, row, [
-      [left, y], [right, rightY], rightTip, [bottomRight, bottomRightY], [bottomLeft, bottomY], leftTip
-    ]);
-  }));
-}
-
-const QUARRY_RAMP = ["floor:7,6", "ramp:0,0", "ramp:0,1", "terrace:2,3"];
-const QUARRY_HEXES = [
-  ...traceQuarryColumns("floor", QUARRY_FLOOR_COLUMNS),
-  ...traceQuarryColumns("terrace", QUARRY_TERRACE_COLUMNS),
-  makeQuarryHex("ramp", 0, 0, [[928, 571], [982, 563], [1017, 588], [989, 634], [951, 653], [913, 617]]),
-  makeQuarryHex("ramp", 0, 1, [[1033, 486], [1104, 476], [1115, 501], [1076, 548], [1017, 588], [982, 563]])
-];
-const QUARRY_HEX_BY_ID = new Map(QUARRY_HEXES.map(hex => [hex.id, hex]));
-
-function isQuarryBattle(game = state) {
-  return game.view === "region" && game.region === "quarry" && Boolean(game.battle);
-}
-
-function savedQuarryHex(id) {
-  // Older battles stored numeric positions on a five-by-five board.
-  if (!Number.isInteger(id) || id < 0 || id >= 25 || id === 0 || id === 5) return id;
-  // Move cells that would now land on a cliff or rubble to nearby clear ground.
-  const moved = { 4: "floor:6,3", 9: "floor:8,6" };
-  return moved[id] ?? `floor:${3 + id % 5},${4 + Math.floor(id / 5)}`;
-}
-
-function restoreQuarryPositions(battle, { heroHex, enemyHex }) {
-  const hero = savedQuarryHex(heroHex);
-  const enemy = savedQuarryHex(enemyHex);
-  const valid = QUARRY_HEX_BY_ID.has(hero) && QUARRY_HEX_BY_ID.has(enemy) && hero !== enemy;
-  battle.heroHex = valid ? hero : QUARRY_START.heroHex;
-  battle.enemyHex = valid ? enemy : QUARRY_START.enemyHex;
-}
-
-function quarryDistance(a, b) {
-  const q = a.q - b.q;
-  const r = a.r - b.r;
-  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-}
-
-function quarryAdjacent(a, b) {
-  if (a.level === b.level && a.level !== "ramp") return quarryDistance(a, b) === 1;
-  const first = QUARRY_RAMP.indexOf(a.id);
-  const second = QUARRY_RAMP.indexOf(b.id);
-  return first !== -1 && second !== -1 && Math.abs(first - second) === 1;
-}
-
-function quarryNeighbors(id) {
-  const from = QUARRY_HEX_BY_ID.get(id);
-  return QUARRY_HEXES.filter(hex => quarryAdjacent(from, hex)).map(hex => hex.id);
-}
-
-function quarryLine(from, to, range) {
-  const a = QUARRY_HEX_BY_ID.get(from);
-  const b = QUARRY_HEX_BY_ID.get(to);
-  if (a.level !== b.level || a.level === "ramp") {
-    const start = QUARRY_RAMP.indexOf(from);
-    const end = QUARRY_RAMP.indexOf(to);
-    if (start === -1 || end === -1) return [];
-    const direction = Math.sign(end - start);
-    return Array.from({ length: Math.min(Math.abs(end - start), range) },
-      (_, i) => QUARRY_RAMP[start + (i + 1) * direction]);
-  }
-  const distance = quarryDistance(a, b);
-  const line = [];
-  for (let step = 1; step <= Math.min(distance, range); step += 1) {
-    // Interpolate in cube coordinates and round back to a hex on the plane.
-    const q = a.q + (b.q - a.q) * step / distance + 0.000001;
-    const r = a.r + (b.r - a.r) * step / distance + 0.000001;
-    const s = -q - r;
-    let roundedQ = Math.round(q);
-    let roundedR = Math.round(r);
-    const qError = Math.abs(roundedQ - q);
-    const rError = Math.abs(roundedR - r);
-    const sError = Math.abs(Math.round(s) - s);
-    if (qError > rError && qError > sError) roundedQ = -roundedR - Math.round(s);
-    else if (rError > sError) roundedR = -roundedQ - Math.round(s);
-    const hex = QUARRY_HEXES.find(cell => cell.level === a.level && cell.q === roundedQ && cell.r === roundedR);
-    if (!hex) break;
-    line.push(hex.id);
-  }
-  return line;
-}
-
-function quarryThreat(battle) {
-  return battle.intent === "attack" ? quarryLine(battle.enemyHex, battle.heroHex, QUARRY_ATTACK_RANGE) : [];
-}
-
-function quarryEnemyStep(battle) {
-  const { heroHex, enemyHex } = battle;
-  const hero = QUARRY_HEX_BY_ID.get(heroHex);
-  const queue = [{ id: enemyHex, first: enemyHex }];
-  const visited = new Set([enemyHex]);
-  for (const { id, first } of queue) {
-    if (quarryAdjacent(QUARRY_HEX_BY_ID.get(id), hero)) return first;
-    for (const next of quarryNeighbors(id)) {
-      if (visited.has(next)) continue;
-      visited.add(next);
-      queue.push({ id: next, first: id === enemyHex ? next : first });
-    }
-  }
-  return enemyHex;
-}
-
 const UPGRADE_COST = 2;
 const BRIDGE_COST = 4;
 const BRIDGE_PATROL = "bridgePatrol";
@@ -222,9 +28,6 @@ const EXPEDITION_NOTICES = {
     description: "Среди камней виден спрятанный свёрток. Чтобы обыскать нишу, придётся потратить свет. В тайнике может быть ловушка."
   }
 };
-const MAP_MARKER_LABELS = {
-  metal: "Металл", enemy: "Противник", empty: "Пусто", rope: "Трос", crate: "Ящик", amulet: "Амулет", cache: "Тайник"
-};
 const CRATE_METAL = 4;
 const CRATE_PICKUP_LIGHT = 1;
 const CRATE_TRAVEL_LIGHT = 1;
@@ -237,118 +40,6 @@ const EQUIPMENT = {
   oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
 };
 
-const HUBS = {
-  camp: {
-    id: "camp", title: "Лагерь", to: "в лагерь", at: "в лагере", genitive: "лагеря", restPlace: "У костра",
-    sections: { fire: "Костёр", storage: "Кладовая", workshop: "Мастерская" },
-    lensSection: "workshop", bridgeSection: "workshop"
-  },
-  village: {
-    id: "village", title: "Деревня", to: "в деревню", at: "в деревне", genitive: "деревни", restPlace: "В таверне",
-    sections: { fire: "Таверна", storage: "Кладовая", workshop: "Ремесленник", forge: "Кузнец", alchemist: "Алхимик" },
-    lensSection: "alchemist", bridgeSection: "forge"
-  }
-};
-const blackwood = { name: "Чернолесье", x: 54, y: 46, available: true, hub: "village" };
-
-
-const SETTLEMENTS = {
-  city: {
-    title: "Город у слияния рек", x: 73, y: 82, icon: "village",
-    text: "Рыночная площадь у пристани ведёт к княжескому двору.",
-    spots: {
-      tavern: { title: "Таверна", x: 18.6, y: 48, area: "0% 7%, 15% 5%, 22% 15%, 33% 47%, 32% 73%, 8% 88%, 0% 86%" },
-      market: { title: "Рынок", x: 53.4, y: 62, area: "31% 45%, 36% 40%, 47% 39%, 62% 48%, 63% 60%, 51% 65%, 36% 62%" },
-      court: { title: "Двор князя", x: 68.2, y: 36, area: "59% 15%, 65% 2%, 70% 4%, 81% 8%, 84% 18%, 82% 31%, 72% 37%, 69% 46%, 61% 42%" },
-      docks: { title: "Пристань", x: 67, y: 81, area: "51% 70%, 58% 65%, 69% 66%, 78% 69%, 100% 76%, 100% 91%, 84% 94%, 61% 91%" }
-    }
-  },
-  "bandit-camp": {
-    title: "Лагерь разбойников", x: 59, y: 31, icon: "camp",
-    text: "За частоколом в лесной ложбине стоят шатры и дозорная вышка.",
-    spots: {
-      fire: { title: "Костёр", x: 33, y: 71, area: "24% 62%, 31% 54%, 36% 54%, 40% 62%, 42% 68%, 37% 72%, 27% 71%" },
-      tent: { title: "Шатёр атамана", x: 58.8, y: 56, area: "42% 46%, 54% 31%, 58% 16%, 63% 24%, 76% 41%, 72% 56%, 63% 61%, 45% 60%" },
-      store: { title: "Склад", x: 81, y: 76, area: "71% 48%, 99% 34%, 100% 69%, 94% 78%, 76% 76%, 73% 68%" },
-      lookout: { title: "Дозор", x: 80, y: 23, area: "72% 11%, 75% 1%, 84% 5%, 88% 11%, 88% 22%, 91% 31%, 83% 31%, 73% 23%" }
-    }
-  },
-  watchtower: {
-    title: "Сторожевая башня", x: 25, y: 27, icon: "tower",
-    text: "Каменная застава стоит на уступе над речной долиной.",
-    spots: {
-      tower: { title: "Башня", x: 53.6, y: 44, area: "42% 15%, 49% 4%, 58% 0%, 64% 11%, 66% 19%, 62% 32%, 61% 43%, 56% 50%, 45% 48%" },
-      guardroom: { title: "Караульная", x: 36.4, y: 81, area: "5% 56%, 30% 30%, 36% 32%, 45% 57%, 45% 77%, 34% 83%, 16% 85%, 10% 75%" },
-      armory: { title: "Оружейная", x: 70.5, y: 84, area: "58% 61%, 67% 40%, 80% 47%, 88% 61%, 87% 74%, 82% 83%, 66% 86%, 61% 80%" },
-      gate: { title: "Ворота", x: 88.3, y: 47, area: "79% 26%, 86% 16%, 93% 20%, 97% 28%, 96% 46%, 91% 51%, 80% 47%" }
-    }
-  },
-  "forest-hut": {
-    title: "Хижина в лесу", x: 16, y: 63, icon: "village",
-    text: "За ручьём стоят хижина, колодец и навес для трав.",
-    spots: {
-      cabin: { title: "Хижина", x: 42.3, y: 61, area: "6% 33%, 19% 16%, 40% 1%, 47% 12%, 56% 36%, 54% 58%, 49% 64%, 28% 62%, 25% 49%, 11% 43%" },
-      well: { title: "Колодец", x: 18.6, y: 86, area: "3% 53%, 12% 39%, 23% 44%, 27% 56%, 27% 82%, 21% 93%, 8% 91%, 4% 74%" },
-      herbs: { title: "Сушилка трав", x: 86.6, y: 60, area: "74% 33%, 91% 24%, 100% 30%, 100% 62%, 88% 68%, 76% 64%" }
-    }
-  }
-};
-
-const prologue = {
-  title: "Северный тракт",
-  start: "trail",
-  exit: "camp",
-  points: {
-    trail: { name: "Тракт", x: 12, y: 70, icon: "◇", text: "Две дороги сходятся на развилке. До деревни хватит одного полного фонаря." },
-    fork: { name: "Развилка", x: 31, y: 53, icon: "◇", text: "Верхняя тропа короче, но её перекрывает завал. Нижняя ведёт к припасам на старом посту." },
-    rubble: { name: "Завал", x: 54, y: 31, icon: "✕", text: "За камнями видны огни деревни. Разобрать завал можно за одну единицу света." },
-    hollow: { name: "Лощина", x: 49, y: 75, icon: "◇", text: "Обходная тропа ведёт к старому посту." },
-    post: { name: "Старый пост", x: 70, y: 63, icon: "◆", text: "В тайнике осталась одна деталь для фонаря. Отсюда до деревни два света.", metal: 1 },
-    camp: { name: "Деревня", x: 85, y: 37, icon: "⌂", text: "В таверне можно отдохнуть перед вылазкой." }
-  },
-  paths: [
-    ["trail", "fork", 1], ["fork", "rubble", 1], ["fork", "hollow", 1],
-    ["hollow", "post", 1], ["post", "camp", 2], ["rubble", "camp", 1, "rubble"]
-  ]
-};
-
-const regions = {
-  forest: {
-    hub: blackwood.hub,
-    title: "Сумеречный лес", x: 30, y: 46, icon: "forest",
-    text: "В лесу можно найти металл или наткнуться на зверя. Исследуйте точки, чтобы узнать, что там ждёт.",
-    start: "entry", exit: "entry",
-    points: {
-      entry: { name: "Опушка", x: 15, y: 67, icon: "⌂", text: "Отсюда можно вернуться с добычей." },
-      fork: { name: "Перекрёсток", x: 39, y: 49, icon: "◇", text: "Отсюда можно выйти к сторожке или на Просеку." },
-      resource: { name: "Просека", x: 76, y: 71, icon: "◇", text: "За Просекой тропа ведёт к Дальнему складу." },
-      fight: { name: "Сторожка", x: 73, y: 29, icon: "◇", text: "Старая сторожка стоит у северной тропы." },
-      warehouse: { name: "Дальний склад", x: 88, y: 50, icon: "⌂", text: "Путь от склада к выходу лежит через Просеку." }
-    },
-    paths: [
-      ["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1],
-      ["resource", "fight", 1], ["entry", "resource", 1, "bridge"], ["resource", "warehouse", 1]
-    ]
-  },
-  quarry: {
-    hub: blackwood.hub,
-    title: "Седой карьер", x: 76, y: 60, icon: "quarry",
-    text: "В карьере можно найти металл, а на тропах попадается бродячий страж. Исследуйте точки, чтобы узнать, что там ждёт.",
-    start: "entry", exit: "entry",
-    points: {
-      entry: { name: "Спуск", x: 15, y: 32, icon: "⌂", text: "Подъём отсюда ведёт к выходу из карьера." },
-      fork: { name: "Каменный мост", x: 43, y: 53, icon: "◇", text: "За мостом тропы расходятся к отвалу и нижнему складу." },
-      resource: { name: "Отвал", x: 75, y: 43, icon: "◇", text: "За отвалом тропа ведёт в Нижнюю штольню." },
-      fight: { name: "Нижний склад", x: 73, y: 74, icon: "◇", text: "Склад устроен под обрывом." },
-      shaft: { name: "Нижняя штольня", x: 58, y: 20, icon: "◇", text: "Из штольни виден короткий спуск к выходу." }
-    },
-    paths: [
-      ["entry", "fork", 1], ["fork", "resource", 1], ["fork", "fight", 1],
-      ["resource", "fight", 1], ["resource", "shaft", 1], ["shaft", "entry", 1, "descent"]
-    ]
-  }
-};
-
 const EXPEDITION_EVENTS = {
   cache: { cache: true, text: "Вы обнаружили тайник." },
   metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
@@ -357,16 +48,6 @@ const EXPEDITION_EVENTS = {
   rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до выхода." },
   amulet: { enemy: "Бродячий страж", openingIntent: "guard", amulet: true, text: "Бродячий страж охраняет тайник с амулетом." }
 };
-
-const worldRegions = [
-  blackwood,
-  { name: "Старый Вал", x: 30, y: 22 },
-  { name: "Зеркальное озеро", x: 19, y: 39 },
-  { name: "Речной Приют", x: 21, y: 63 },
-  { name: "Золотые Луга", x: 46, y: 83 },
-  { name: "Снежный хребет", x: 75, y: 24 },
-  { name: "Дальние земли", x: 82, y: 57 }
-];
 
 const elements = Object.fromEntries([
   "hud", "scene-title", "objective", "scene", "scene-content", "hero-panel", "map-plot", "routes", "pins",
@@ -389,7 +70,7 @@ let worldMapOpen = false;
 let questJournal;
 
 function currentHub(region = state.region) {
-  return HUBS[regions[region]?.hub] ?? HUBS.camp;
+  return hubForRegion(region);
 }
 
 function hubSpots() {
@@ -462,6 +143,17 @@ function eventAt(game, point) {
   if (game.view === "prologue") return prologue.points[point];
   const event = game.expedition?.events[point];
   return Object.hasOwn(EXPEDITION_EVENTS, event) ? EXPEDITION_EVENTS[event] : undefined;
+}
+
+function expeditionMarker(point) {
+  if (!state.explored.has(point)) return "unknown";
+  if (state.crateLocation === point) return "crate";
+  const event = eventAt(state, point);
+  if (state.resolved.has(point)) return event?.amulet && !state.amulet ? "amulet" : "empty";
+  if (event?.rope) return "rope";
+  if (event?.enemy) return "enemy";
+  if (event?.cache) return "cache";
+  return event?.metal ? "metal" : "empty";
 }
 
 function createExpedition(game, legacy = false) {
@@ -558,17 +250,12 @@ function isLoadedBridgeReturn(edge) {
   return edge.kind === "bridge" && state.point === "resource" && edge.to === "entry" && carriedMetal() > 0;
 }
 
-function transitionCost(light, loaded = carryingCrate()) {
-  return light + (loaded ? CRATE_TRAVEL_LIGHT : 0);
+function routeSurcharge(loaded = carryingCrate()) {
+  return loaded ? CRATE_TRAVEL_LIGHT : 0;
 }
 
 function links(point, map = currentMap(), loaded = carryingCrate()) {
-  return map.paths.flatMap(([from, to, light, kind]) => {
-    const cost = transitionCost(light, loaded);
-    if (from === point) return [{ to, light: cost, kind }];
-    if (to === point && kind !== "descent") return [{ to: from, light: cost, kind }];
-    return [];
-  });
+  return mapLinks(map, point, routeSurcharge(loaded));
 }
 
 function routeBlocked(kind) {
@@ -582,20 +269,7 @@ function routeToExit(map = currentMap(), options) {
 }
 
 function routeToPoints(map, goals, { from = state.point, loaded = carryingCrate() } = {}) {
-  const queue = [{ point: from, light: 0, next: null }];
-  const visited = new Set();
-  while (queue.length) {
-    queue.sort((a, b) => a.light - b.light);
-    const step = queue.shift();
-    if (goals.includes(step.point)) return step;
-    if (visited.has(step.point)) continue;
-    visited.add(step.point);
-    for (const edge of links(step.point, map, loaded)) {
-      if (routeBlocked(edge.kind)) continue;
-      queue.push({ point: edge.to, light: step.light + edge.light, next: step.next ?? edge.to });
-    }
-  }
-  return null;
+  return findMapRoute(map, from, goals, { surcharge: routeSurcharge(loaded), isBlocked: routeBlocked });
 }
 
 function enterHub(message) {
@@ -841,94 +515,38 @@ function startFight() {
     intent: state.region === "quarry" ? "attack" : event.openingIntent,
     swordStrikes: 0
   };
-  if (isQuarryBattle()) restoreQuarryPositions(state.battle, {});
+  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
   log(`${event.enemy} вступает в бой.`);
-}
-
-function isAmuletStrike() {
-  return state.amulet === "equipped" && state.battle.swordStrikes === 1;
-}
-
-function damageToEnemy(baseDamage, doubled = false) {
-  const damage = state.battle.intent === "guard" ? baseDamage - GUARD_REDUCTION : baseDamage;
-  return doubled ? damage * 2 : damage;
 }
 
 function fightTurn(action, destination) {
   const battle = state.battle;
-  if (!battle) return;
-  const quarry = isQuarryBattle();
-  const moving = action === "step";
-  const skipping = action === "skip";
-  if (skipping && !quarry) return;
-  if (moving && (!quarry || destination === battle.enemyHex || !quarryNeighbors(battle.heroHex).includes(destination))) return;
-  if (quarry && action === "strike" &&
-      !quarryAdjacent(QUARRY_HEX_BY_ID.get(battle.heroHex), QUARRY_HEX_BY_ID.get(battle.enemyHex))) return;
-  if (quarry && action === "flare" && !quarryLine(battle.heroHex, battle.enemyHex, QUARRY_ATTACK_RANGE).includes(battle.enemyHex)) return;
-  const threatened = quarry ? quarryThreat(battle) : [];
-  const guarding = battle.intent === "guard";
-  const resting = action === "rest";
-  const flare = action === "flare";
-  let result;
-
-  if (moving) {
-    battle.heroHex = destination;
-    result = "Вы сделали шаг.";
-  } else if (skipping) {
-    result = "Вы пропустили ход.";
-  } else if (resting) {
-    const recovered = Math.min(REST_STAMINA, MAX_STAMINA - state.stamina);
-    if (!recovered) return;
-    state.stamina += recovered;
-    result = `Вы перевели дух. Силы +${recovered}.`;
-  } else {
-    const cost = flare ? FLARE_STAMINA : STRIKE_STAMINA;
-    if (state.stamina < cost) return;
-    state.stamina -= cost;
-    const amplified = !flare && isAmuletStrike();
-    const damage = damageToEnemy(flare ? FLARE_DAMAGE : STRIKE_DAMAGE, amplified);
-    if (!flare) battle.swordStrikes += 1;
-    const amuletResult = amplified ? `Амулет удвоил урон до ${damage}. ` : "";
-    battle.health = Math.max(0, battle.health - damage);
-    if (battle.health === 0) {
-      state.battle = null;
-      if (battle.crossing) {
-        state.resolved.add(BRIDGE_PATROL);
-        state.selected = battle.crossing;
-        const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
-        log(crossingResult);
-        moveTo(battle.crossing, crossingResult + " ");
-        if (state.point !== battle.crossing) state.selected = state.point;
-        return;
-      }
-      state.cargo += 3;
-      if (!battle.roadGuards) state.resolved.add(state.point);
-      state.selected = state.point;
-      log(`${amuletResult}Бой выигран. Получено 3 металла.`);
-      return;
-    }
-    result = amplified ? amuletResult.trimEnd() : `Урон противнику — ${damage}.`;
+  const turn = resolveCombatTurn(state, action, destination);
+  if (!turn) return;
+  if (turn.outcome === "defeat") {
+    failTrip("Вы потеряли сознание в бою.");
+    return;
+  }
+  if (turn.outcome === "continue") {
+    log(turn.message);
+    return;
   }
 
-  if (guarding) {
-    const next = quarry ? quarryEnemyStep(battle) : null;
-    if (quarry && next !== battle.enemyHex) {
-      battle.enemyHex = next;
-      log(`${result} Противник приблизился.`);
-    } else log(`${result} Противник остался в защите.`);
-  } else if (flare) {
-    log(`${result} Вспышка сорвала атаку противника.`);
-  } else if (quarry && !threatened.includes(battle.heroHex)) {
-    log(`${result} Удар стража прошёл мимо.`);
-  } else {
-    state.health = Math.max(0, state.health - ENEMY_DAMAGE);
-    if (!state.health) {
-      failTrip("Вы потеряли сознание в бою.");
-      return;
-    }
-    log(`${result} Ответный удар отнял ${ENEMY_DAMAGE} здоровья.`);
+  const { amuletResult } = turn;
+  state.battle = null;
+  if (battle.crossing) {
+    state.resolved.add(BRIDGE_PATROL);
+    state.selected = battle.crossing;
+    const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
+    log(crossingResult);
+    moveTo(battle.crossing, crossingResult + " ");
+    if (state.point !== battle.crossing) state.selected = state.point;
+    return;
   }
-  battle.intent = guarding ? "attack" : "guard";
+  state.cargo += 3;
+  if (!battle.roadGuards) state.resolved.add(state.point);
+  state.selected = state.point;
+  log(`${amuletResult}Бой выигран. Получено 3 металла.`);
 }
 
 function withdraw() {
@@ -972,7 +590,7 @@ function fightGuards() {
     name: ROAD_GUARDS, health: ENEMY_HEALTH, intent: state.region === "quarry" ? "attack" : "guard",
     swordStrikes: 0, roadGuards: true
   };
-  if (isQuarryBattle()) restoreQuarryPositions(state.battle, {});
+  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
   log("Вы вступили в бой с дорожными стражниками.");
 }
 
@@ -1054,13 +672,6 @@ function select(value) {
   }
 }
 
-function visitSettlement(id) {
-  if (state.view !== "location-map" || !Object.hasOwn(SETTLEMENTS, id)) return;
-  state.view = "settlement";
-  state.selected = id;
-  state.campSection = null;
-}
-
 const actions = {
   select,
   move: moveTo,
@@ -1093,7 +704,7 @@ const actions = {
     state.view = "location-map";
     state.selected = hasLens() && !state.hookCrafted ? "quarry" : state.region;
   },
-  visitSettlement,
+  visitSettlement: id => visitSettlement(state, id),
   enter: startExpedition,
   return: finishExpedition,
   camp: () => {
@@ -1139,16 +750,6 @@ function statusRow([label, value, tone = ""]) {
 function lightAmount(light) {
   if (light === 1) return "1 свет";
   return light <= 4 ? `${light} света` : `${light} ед. света`;
-}
-
-function mapSymbol(kind) {
-  const assets = { light: "resources/light.png", metal: "resources/metal.png", amulet: "hero/amulet.webp" };
-  const art = assets[kind] ? `<img src="assets/${assets[kind]}" alt="" width="20" height="20">` : "";
-  return `<i class="map-symbol map-symbol-${kind}" aria-hidden="true">${kind === "enemy" ? "⚔︎" : art}</i>`;
-}
-
-function resourceCost(kind, label) {
-  return `<span class="resource-cost">${mapSymbol(kind)}${label}</span>`;
 }
 
 function describeMap() {
@@ -1264,106 +865,13 @@ function describeMap() {
   return { label: current ? "Вы здесь" : "Точка маршрута", title: point.name, text, rows, buttons, directions };
 }
 
-function describeCamp() {
-  const hub = currentHub();
-  const village = hub.id === "village";
-  const section = state.campSection;
-  const title = hub.sections[section];
-  if (section === "fire") {
-    if (village) {
-      const quest = describeQuests().find(quest => quest.id === "supplies");
-      return {
-        title,
-        text: "Отдых восстановит здоровье, свет и запас сил.",
-        rows: [],
-        buttons: [button("Отдохнуть", "rest", { primary: true, disabled: !needsHubRest() })],
-        afterActions: `<section class="village-quest">
-          <h4>${quest.title}</h4><p class="quest-status${quest.done ? " completed" : ""}">${quest.status}</p>
-          <p>${quest.text}</p>
-        </section>`
-      };
-    }
-    return {
-      title,
-      text: "Здесь пополняются здоровье, фонарь и запас сил.",
-      rows: [
-        ["Здоровье", `${state.health} / ${MAX_HEALTH}`],
-        ["Свет", `${state.light} / ${state.maxLight}`],
-        ["Запас сил", `${state.stamina} / ${MAX_STAMINA}`]
-      ],
-      buttons: []
-    };
-  }
-  if (section === "storage") {
-    return {
-      title,
-      text: "Здесь хранятся находки, доставленные из вылазок.",
-      rows: [
-        ["Металл на складе", state.metal],
-        ["Трос для крюка", state.storedRope ? "1" : state.hookCrafted ? "Использован" : "Нет"],
-        ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""],
-        ...(state.amulet ? [[AMULET_NAME, state.amulet === "equipped" ? "Экипирован" : "В кладовой", "good"]] : [])
-      ],
-      buttons: [renderEquipmentOptions(), village ? button("К ремесленнику", "hubSection", { value: "workshop" }) : ""]
-    };
-  }
-  if (section === "forge") {
-    return {
-      title,
-      text: state.bridgeRestored ? "Мост к Просеке открыт." : "Кузнец поможет восстановить мост к Просеке.",
-      rows: [],
-      buttons: []
-    };
-  }
-  const storage = village ? button("Кладовая", "hubSection", { value: "storage" }) : "";
-  if (section === "workshop" && state.hookCrafted) {
-    return {
-      title,
-      text: "Инструмент для вылазки можно выбрать в кладовой или на вкладке «Герой».",
-      rows: [["Крюк", "Собран", "good"]],
-      buttons: [storage]
-    };
-  }
-  if (section === "workshop" && state.storedRope) {
-    return {
-      title,
-      text: "Соберите крюк из троса, чтобы открыть короткий спуск из штольни к выходу.",
-      rows: [["Трос на складе", "1", "good"], ["Путь от штольни до выхода", "3 → 1 свет"]],
-      buttons: [button("Собрать крюк", "craft", { primary: true }), storage]
-    };
-  }
-  if (section === "workshop" && village) {
-    return {
-      title,
-      text: "Для сборки крюка понадобится трос из Нижней штольни.",
-      rows: [],
-      buttons: [storage]
-    };
-  }
-  const installed = hasLens();
-  const canUpgrade = state.recovered && state.metal >= UPGRADE_COST;
-  const install = installed ? "" : button("Установить линзу", "upgrade", { disabled: !canUpgrade, primary: true });
-  const effect = installed ? `Ёмкость · ${UPGRADED_LIGHT} ед. света` : `Ёмкость · ${BASE_LIGHT} → ${UPGRADED_LIGHT}`;
-  let text = installed
-    ? "За тросом отправляйтесь в нижнюю штольню Седого карьера. Полного фонаря хватит на дорогу туда, сбор и возвращение."
-    : canUpgrade ? "" : `Соберите металл в первой вылазке и принесите его ${hub.to}.`;
-  if (installed && state.storedRope) text = "Трос уже в кладовой. Соберите крюк у ремесленника.";
-  if (installed && state.hookCrafted) text = "Маслёнка пополняет фонарь на 2 света один раз за вылазку. Её можно взять в кладовой или на вкладке «Герой».";
-  return {
-    title,
-    feature: `<article class="camp-upgrade${installed ? " installed" : ""}">
-      <img src="assets/lantern-lens.png" alt="" width="90" height="90">
-      <div>
-        <h3>Линза фонаря</h3>
-        <p>${effect}</p>
-        <p class="upgrade-status">${installed ? "Установлена" : `Металл · ${state.metal} / ${UPGRADE_COST}`}</p>
-      </div>
-      ${install}
-    </article>`,
-    text,
-    rows: [],
-    buttons: []
-  };
+function describeCamp(hub) {
+  return describeHubSection(state, hub, {
+    needsRest: needsHubRest(),
+    suppliesQuest: () => describeQuests().find(quest => quest.id === "supplies"),
+    equipmentOptions: renderEquipmentOptions,
+    lensInstalled: hasLens()
+  });
 }
 
 function describeQuests() {
@@ -1429,20 +937,7 @@ function describeQuests() {
 
 function describeLocationMap() {
   const hub = currentHub();
-  if (Object.hasOwn(SETTLEMENTS, state.selected)) {
-    const settlement = SETTLEMENTS[state.selected];
-    return {
-      preview: state.selected,
-      settlement: true,
-      title: settlement.title,
-      text: settlement.text,
-      rows: [],
-      buttons: [
-        button("Войти в поселение", "visitSettlement", { primary: true, value: state.selected }),
-        button(`Назад ${hub.to}`, "camp")
-      ]
-    };
-  }
+  if (Object.hasOwn(SETTLEMENTS, state.selected)) return describeSettlementPreview(state.selected, hub);
   const region = regions[state.selected];
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
@@ -1504,45 +999,17 @@ function describeGuards() {
   return { label: "Обратный путь", title: ROAD_GUARDS, notice: state.expedition.guards, rows: [], buttons };
 }
 
-function describeBattle() {
-  const route = routeToExit();
-  const retreat = links(state.point).find(edge => edge.to === state.battle.from);
-  const patrol = Boolean(state.battle.crossing);
-  const guarding = state.battle.intent === "guard";
-  const amplified = isAmuletStrike();
-  const strike = damageToEnemy(STRIKE_DAMAGE, amplified);
-  const amuletStatus = amplified ? "Следующий удар мечом ×2" : state.battle.swordStrikes === 0 ? "Сработает на втором ударе" : "Уже сработал в этом бою";
-  const flare = damageToEnemy(FLARE_DAMAGE);
+function battleViewOptions() {
   return {
-    label: "Пошаговый бой",
-    title: "Ваш ход",
-    text: guarding
-      ? "Противник тратит ход на защиту. Кнопки показывают урон с её учётом."
-      : "Если противник выживет, он ударит в ответ. Вспышка фонаря сорвёт атаку.",
-    rows: [
-      ["Запас сил", `${state.stamina} / ${MAX_STAMINA}`],
-      ...(state.amulet === "equipped" ? [["Амулет", amuletStatus, amplified ? "good" : ""]] : []),
-      ["До выхода", lightAmount(route.light), state.light < route.light ? "danger" : ""]
-    ],
-    buttons: [
-      button(amplified ? "Ударить с амулетом" : "Ударить", "strike", {
-        detail: `Урон ${strike} · Силы −${STRIKE_STAMINA}`, primary: true, disabled: state.stamina < STRIKE_STAMINA
-      }),
-      button("Ослепить фонарём", "flare", {
-        detail: `Урон ${flare} · Силы −${FLARE_STAMINA}`, disabled: state.stamina < FLARE_STAMINA
-      }),
-      button("Перевести дух", "recoverStamina", {
-        detail: state.stamina === MAX_STAMINA ? "Полный запас" : `Силы +${Math.min(REST_STAMINA, MAX_STAMINA - state.stamina)}`,
-        disabled: state.stamina === MAX_STAMINA
-      }),
-      state.battle.roadGuards ? button("Обойти стражу", "withdraw", {
-        detail: `Свет −${GUARD_DETOUR_LIGHT}`, disabled: !canDetourGuards()
-      }) : button("Отступить", "withdraw", {
-        detail: patrol ? "На Просеку" : retreat ? `Свет −${retreat.light}` : "",
-        disabled: !patrol && (!retreat || state.light < retreat.light)
-      })
-    ]
+    retreat: links(state.point).find(edge => edge.to === state.battle.from),
+    guardDetour: { light: GUARD_DETOUR_LIGHT, allowed: canDetourGuards() }
   };
+}
+
+function renderCombatHud() {
+  const screen = elements["quarry-combat"];
+  screen.hidden = !isQuarryBattle(state);
+  if (!screen.hidden) renderQuarryCombat(elements, state, { ...battleViewOptions(), oilAction: renderOilAction() });
 }
 
 function renderOilAction() {
@@ -1716,48 +1183,25 @@ function renderDetails() {
   }
 
   if (state.view === "settlement") {
-    const spot = SETTLEMENTS[state.selected].spots[state.campSection];
-    show(`${spot ? `<header class="details-heading">
-      <div class="details-title"><h3>${spot.title}</h3>
-        <button class="icon-button" type="button" data-close-camp aria-label="Закрыть панель действий">×</button>
-      </div>
-      <p class="description">Пока здесь нет доступных действий.</p>
-    </header>` : '<p class="description">Выберите место на сцене.</p>'}
-    <div class="camp-footer">${button(blackwood.name, "locationMap", { primary: true })}</div>`);
+    show(renderSettlementDetails(state, blackwood.name));
     return;
   }
 
   const inCamp = state.view === "camp";
   const campMap = inCamp && hub.id === "camp" ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
-    const prompt = needsHubRest() ? `${hub.restPlace} можно восстановить здоровье, свет и силы.`
-      : hub.id === "village" ? "Выберите здание." : "Выберите место на сцене.";
-    show(`<p class="description">${prompt}</p>
-      <div class="camp-footer">${result}${campMap}</div>`);
+    show(renderHubPrompt(hub, needsHubRest(), result, campMap));
     return;
   }
 
   let details;
-  if (state.battle) details = describeBattle();
+  if (state.battle) details = describeBattle(state, routeToExit(), battleViewOptions());
   else if (guardsBlocking()) details = describeGuards();
   else if (cacheAwaitingChoice()) details = describeCache();
-  else if (inCamp) details = describeCamp();
+  else if (inCamp) details = describeCamp(hub);
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
-  if (inCamp && state.campSection === hub.bridgeSection &&
-      (hub.id === "village" || hasLens() || state.metal >= BRIDGE_COST || state.bridgeRestored)) {
-    if (state.crateDelivered) {
-      details.rows.push(["Сумеречный лес", "Патруль на мосту", "danger"]);
-    }
-    details.rows.push(state.bridgeRestored
-      ? ["Мост в Сумеречном лесу", "Восстановлен", "good"]
-      : ["Мост в Сумеречном лесу", "Опушка ↔ Просека"]);
-    if (!state.bridgeRestored) {
-      details.buttons.push(button("Восстановить мост", "bridge", {
-        detail: `−${BRIDGE_COST} металла`, disabled: state.metal < BRIDGE_COST
-      }));
-    }
-  }
+  if (inCamp) addHubBridgeDetails(details, state, hub, hasLens());
   if (state.equipment && (state.view === "location-map" || state.view === "region")) {
     details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
   }
@@ -2004,269 +1448,46 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
   return findAction("oil") ?? findAction("return") ?? findAction("leaveCrate");
 }
 
-function describeRoute(from, to, light, kind) {
-  const target = state.point === from ? to : kind !== "descent" && state.point === to ? from : null;
-  const cost = transitionCost(light);
-  const blocked = routeBlocked(kind);
-  const available = Boolean(target) && !blocked && cost <= state.light;
-  return { cost, blocked, available, selected: available && target === state.selected };
+function currentMapPaths(map) {
+  return describeMapPaths(map, state, { surcharge: routeSurcharge(), isBlocked: routeBlocked });
 }
 
-function renderWorldPins() {
-  return worldRegions.map(({ name, x, y, available }) => {
-    const attributes = available ? ' data-action="locationMap" data-value=""' : ` disabled aria-label="${name}, закрыто"`;
-    return `<button class="world-pin ${available ? "world-region-open" : "world-region-locked"}" type="button"
-      style="--map-x:${x}%;top:${y}%"${attributes}>
-      <span class="${available ? "atlas-icon forest" : "atlas-lock"}" aria-hidden="true"></span>
-      <span>${name}</span>
-    </button>`;
-  }).join("");
+function drawCurrentMapRoutes() {
+  const map = worldMapOpen || state.battle ? null : currentMap();
+  drawMapRoutes(elements.routes, map, map ? currentMapPaths(map) : []);
 }
 
-function renderHubPin(x, y) {
-  const hub = currentHub();
-  const disabled = state.view === "region" && !canReturnToHub();
-  return `<button class="world-pin world-camp" type="button" style="--map-x:${x}%;top:${y}%" data-action="camp" data-value=""
-    ${disabled ? ' disabled title="Вернитесь к выходу из региона"' : ""}>
-    <span class="atlas-icon ${hub.id}" aria-hidden="true"></span><span>${hub.title}</span>
-  </button>`;
-}
-
-function renderLocationMapPins() {
-  const markers = Object.entries(regions).map(([id, region]) => {
-    const patrol = id === "forest" && bridgePatrolWaiting();
-    return `<button class="world-pin" type="button" style="--map-x:${region.x}%;top:${region.y}%"
-      data-action="select" data-value="${id}" aria-pressed="${state.selected === id}">
-      <span class="atlas-icon ${region.icon}" aria-hidden="true"></span>
-      <span>${region.title}${patrol ? '<small>Патруль на мосту</small>' : ""}</span>
-    </button>`;
-  });
-  for (const [id, settlement] of Object.entries(SETTLEMENTS)) {
-    markers.push(`<button class="world-pin settlement-pin" type="button" style="--map-x:${settlement.x}%;top:${settlement.y}%"
-      data-action="visitSettlement" data-value="${id}" aria-pressed="${state.selected === id}">
-      <span class="atlas-icon ${settlement.icon}" aria-hidden="true"></span><span>${settlement.title}</span>
-    </button>`);
+function renderCurrentMap(scene, map, hub) {
+  let pins = "";
+  let legend = "";
+  if (scene === "world-map") {
+    pins = renderWorldPins();
+  } else if (scene === "location-map") {
+    pins = renderLocationMapPins(state.selected, hub, SETTLEMENTS, bridgePatrolWaiting());
+  } else if (map) {
+    const expedition = map !== prologue;
+    const markers = expedition ? Object.fromEntries(Object.keys(map.points).map(id => [id, expeditionMarker(id)])) : {};
+    const guards = expedition && guardsBlocking();
+    const patrol = bridgePatrolWaiting();
+    pins = renderMapPins(map, state, {
+      paths: currentMapPaths(map),
+      markers,
+      selectionLocked: expeditionDecisionRequired(),
+      patrol,
+      guardRoute: guards ? routeToExit(map) : null,
+      guardStage: state.expedition?.guards
+    });
+    legend = renderMapLegend(map, {
+      markers,
+      guardLabel: guards ? ROAD_GUARDS : "",
+      canDescend: hookEquipped(),
+      bridgeRestored: state.bridgeRestored,
+      hub,
+      patrol
+    });
   }
-  markers.push(renderHubPin(45, 85));
-  return markers.join("");
-}
-
-function expeditionMarker(point) {
-  if (!state.explored.has(point)) return "unknown";
-  if (state.crateLocation === point) return "crate";
-  const event = eventAt(state, point);
-  if (state.resolved.has(point)) return event?.amulet && !state.amulet ? "amulet" : "empty";
-  if (event?.rope) return "rope";
-  if (event?.enemy) return "enemy";
-  if (event?.cache) return "cache";
-  return event?.metal ? "metal" : "empty";
-}
-
-function renderGuardMarker(position, atPoint = false) {
-  return `<span class="route-guards${atPoint ? " at-point" : ""}" data-stage="${state.expedition.guards}" style="${position}">
-    ${mapSymbol("guards")}<span class="route-guards-label">Стражники</span>
-  </span>`;
-}
-
-function renderExpeditionLegend(map) {
-  const kinds = new Set(Object.keys(map.points).map(expeditionMarker));
-  const keys = [
-    ["metal", "Металл"], ["enemy", "Противник"], ["empty", "Пустая точка"], ["cache", "Тайник"]
-  ].filter(([kind]) => kinds.has(kind));
-  const questItem = ["rope", "crate", "amulet"].find(kind => kinds.has(kind));
-  if (questItem) keys.push([questItem, "Предмет задания"]);
-  if (guardsBlocking()) keys.push(["guards", ROAD_GUARDS]);
-  return keys.map(([kind, label]) => `<span>${mapSymbol(kind)}${label}</span>`).join("");
-}
-
-function renderPins(map) {
-  const neighbors = links(state.point, map);
-  const expedition = map !== prologue;
-  const guardRoute = expedition && guardsBlocking() ? routeToExit(map) : null;
-  const decisionRequired = expeditionDecisionRequired();
-  const pins = Object.entries(map.points).map(([id, point]) => {
-    const current = id === state.point;
-    const available = neighbors.some(edge =>
-      edge.to === id && edge.light <= state.light && !routeBlocked(edge.kind)
-    );
-    const classes = ["pin"];
-    if (current) classes.push("current");
-    if (available) classes.push("available");
-    if (state.resolved.has(id)) classes.push("resolved");
-    const selected = id === state.selected;
-    const marker = expedition ? expeditionMarker(id) : null;
-    const markerLabel = MAP_MARKER_LABELS[marker];
-    const symbol = marker && !(current && marker === "unknown")
-      ? mapSymbol(marker) : `<span class="pin-symbol" aria-hidden="true">${current ? "" : point.icon}</span>`;
-    const label = [point.name, current && "вы здесь", markerLabel].filter(Boolean).join(", ");
-    return `<button type="button" class="${classes.join(" ")}" style="left:${point.x}%;top:${point.y}%"
-      data-action="select" data-value="${id}"${marker ? ` data-event="${marker}"` : ""} aria-label="${label}" aria-pressed="${selected}"${current ? ' aria-current="location"' : ""}${decisionRequired ? " disabled" : ""}>
-      ${symbol}
-      <span class="pin-name">${point.name}${markerLabel ? `<span class="pin-event">${markerLabel}</span>` : ""}</span>
-    </button>`;
-  });
-
-  for (const [a, b, light, kind] of map.paths) {
-    const from = map.points[a];
-    const to = map.points[b];
-    const { cost, blocked, selected } = describeRoute(a, b, light, kind);
-    let label = expedition && !kind ? resourceCost("light", cost) : cost;
-    if (kind === "descent") label = blocked ? "Крюк" : `← ${cost}`;
-    const watched = kind === "bridge" && !blocked && bridgePatrolWaiting();
-    if (kind === "bridge") label = blocked ? "Мост" : `Мост · ${cost}`;
-    const variant = [kind, blocked && "blocked", selected && "selected", watched && "watched"].filter(Boolean).join(" ");
-    const position = `left:${(from.x + to.x) / 2}%;top:${(from.y + to.y) / 2}%`;
-    pins.push(`<span class="route-cost ${variant}" aria-hidden="true" style="${position}">${label}</span>`);
-    const guardsHere = guardRoute?.next && (
-      (a === state.point && b === guardRoute.next) || (b === state.point && a === guardRoute.next)
-    );
-    if (guardsHere) pins.push(renderGuardMarker(position));
-    else if (watched) pins.push(`<span class="route-patrol" style="${position}">Патруль</span>`);
-  }
-  if (guardRoute && !guardRoute.next) {
-    const { x, y } = map.points[state.point];
-    pins.push(renderGuardMarker(`left:${x}%;top:${y}%`, true));
-  }
-  return pins.join("");
-}
-
-function drawRoutes() {
-  const canvas = elements.routes;
-  const bounds = canvas.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(bounds.width * dpr);
-  canvas.height = Math.round(bounds.height * dpr);
-  const context = canvas.getContext("2d");
-  context.scale(dpr, dpr);
-  const map = currentMap();
-  if (!map || state.battle || worldMapOpen) return;
-
-  context.lineCap = "round";
-  for (const [from, to, light, kind] of map.paths) {
-    const a = map.points[from];
-    const b = map.points[to];
-    const { blocked, available, selected } = describeRoute(from, to, light, kind);
-    const openTransition = kind && !blocked;
-    context.beginPath();
-    context.moveTo(a.x * bounds.width / 100, a.y * bounds.height / 100);
-    context.lineTo(b.x * bounds.width / 100, b.y * bounds.height / 100);
-    context.setLineDash([]);
-    context.lineWidth = selected ? 7 : 5;
-    context.strokeStyle = "#0c120edb";
-    context.stroke();
-    context.setLineDash(blocked ? [2, 6] : available || openTransition ? [] : [5, 5]);
-    context.lineWidth = selected ? 3 : available || openTransition ? 2 : 1.5;
-    context.strokeStyle = selected ? "#ffda93" : openTransition ? "#abc3a5" : available ? "#d2bf92" : "#aaa891c7";
-    context.stroke();
-  }
-}
-
-function quarryPosition(hex) {
-  return `--x:${hex.x / QUARRY_ART_WIDTH * 100}%;--y:${hex.y / QUARRY_ART_HEIGHT * 100}%`;
-}
-
-function quarryHexStyle(hex) {
-  const points = hex.points.map(([x, y]) => [(x - hex.left) / hex.width * 100, (y - hex.top) / hex.height * 100]);
-  const polygon = coords => coords.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(", ");
-  const inset = points.map(([x, y]) => [50 + (x - 50) * .96, 50 + (y - 50) * .94]);
-  return `--x:${hex.left / QUARRY_ART_WIDTH * 100}%;--y:${hex.top / QUARRY_ART_HEIGHT * 100}%;
-    --width:${hex.width / QUARRY_ART_WIDTH * 100}%;--height:${hex.height / QUARRY_ART_HEIGHT * 100}%;
-    --shape:polygon(${polygon(points)});
-    --outline:polygon(evenodd,${polygon([...points, points[0], inset[0], ...inset.slice(1).reverse(), inset[0]])})`;
-}
-
-function quarryMeter(resource, label, current, max) {
-  return `<div class="quarry-meter" data-meter="${resource}" role="meter"
-    aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${current}">
-    <span>${label}</span><span>${current} / ${max}</span>
-    <span class="quarry-meter-track" aria-hidden="true"><i style="--fill:${current / max * 100}%"></i></span>
-  </div>`;
-}
-
-function quarryAction(label, action, art, detail, disabled) {
-  return `<button class="quarry-action quarry-frame" type="button" data-action="${action}" data-value=""
-    title="${detail}"${disabled ? " disabled" : ""}>
-    <span class="quarry-art" data-art="${art}" aria-hidden="true"></span>
-    <span>${label}<span class="sr-only">. ${detail}</span></span>
-  </button>`;
-}
-
-function renderQuarryCombat() {
-  const screen = elements["quarry-combat"];
-  screen.hidden = !isQuarryBattle();
-  if (screen.hidden) return;
-
-  const battle = state.battle;
-  const hero = QUARRY_HEX_BY_ID.get(battle.heroHex);
-  const guard = QUARRY_HEX_BY_ID.get(battle.enemyHex);
-  const threat = quarryThreat(battle);
-  const steps = quarryNeighbors(hero.id).filter(id => id !== guard.id);
-  const canStrike = quarryAdjacent(hero, guard);
-  const flareInRange = quarryLine(hero.id, guard.id, QUARRY_ATTACK_RANGE).includes(guard.id);
-  const grid = elements["quarry-hexes"];
-  grid.innerHTML = QUARRY_HEXES.map(hex => {
-    const dangerous = threat.includes(hex.id);
-    const canStep = steps.includes(hex.id);
-    const tile = hex.id === hero.id ? "hero" : hex.id === guard.id ? "guard" : "";
-    const label = `${QUARRY_LEVEL_NAMES[hex.level]}, клетка ${hex.col + 1}, ${hex.row + 1}${canStep ? dangerous ? ". Шаг в зону удара" : ". Доступный шаг" : ""}`;
-    return `<button type="button" class="quarry-hex" style="${quarryHexStyle(hex)}"
-      data-action="quarryStep" data-value="${hex.id}" data-terrain="${hex.level}" data-tile="${tile}" data-threat="${dangerous}" data-step="${canStep}"
-      aria-label="${label}"${canStep ? "" : " disabled"}><span aria-hidden="true"></span></button>`;
-  }).join("");
-
-  const flipped = hero.x > guard.x;
-  for (const [key, hex] of [["hero", hero], ["guard", guard]]) {
-    const figure = elements[`quarry-${key}`];
-    figure.style.cssText = `${quarryPosition(hex)};--figure-height:${10 + hex.y / QUARRY_ART_HEIGHT * 10}%;`;
-    figure.dataset.flipped = flipped;
-    figure.style.zIndex = Math.round(hex.y) + 4;
-  }
-  elements["quarry-hero-ring"].style.cssText = `${quarryPosition(hero)};
-    --ring-width:${hero.width / QUARRY_ART_WIDTH * 65}%;--ring-height:${hero.height / QUARRY_ART_HEIGHT * 53}%`;
-  elements["quarry-swing"].hidden = threat.length < 2;
-  if (threat.length >= 2) {
-    const arrow = QUARRY_HEX_BY_ID.get(threat[1]);
-    const previous = QUARRY_HEX_BY_ID.get(threat[0]);
-    const angle = Math.atan2(arrow.y - previous.y, arrow.x - previous.x) * 180 / Math.PI;
-    elements["quarry-swing"].style.cssText = `${quarryPosition(arrow)};--angle:${angle}deg`;
-  }
-
-  const amplified = isAmuletStrike();
-  const rest = Math.min(REST_STAMINA, MAX_STAMINA - state.stamina);
-  const retreat = links(state.point).find(edge => edge.to === battle.from);
-  const leaveText = battle.roadGuards ? `Обойти стражу · −${GUARD_DETOUR_LIGHT} свет` : retreat
-    ? `Отступить · −${retreat.light} свет` : "Отступить";
-  const canLeave = battle.roadGuards ? canDetourGuards() : retreat && state.light >= retreat.light;
-  const enemyIntent = ENEMY_INTENTS[battle.intent].title;
-  elements["quarry-order-list"].innerHTML = `
-    <li class="quarry-order-card quarry-frame" aria-current="step" title="Герой · Ваш ход">
-      <span class="quarry-art" data-art="hero" aria-hidden="true"></span>
-      <span class="sr-only">Герой. Ваш ход</span>
-    </li>
-    <li class="quarry-order-card quarry-frame" title="${battle.name} · ${enemyIntent} · ХП ${battle.health} / ${ENEMY_HEALTH}">
-      <span class="quarry-art" data-art="guard" aria-hidden="true"></span>
-      <span class="quarry-enemy-health" aria-hidden="true"><i style="--fill:${battle.health / ENEMY_HEALTH * 100}%"></i></span>
-      <span class="sr-only">${battle.name}. ${enemyIntent}. ХП ${battle.health} / ${ENEMY_HEALTH}</span>
-    </li>`;
-  elements["quarry-meters"].innerHTML = `
-    ${quarryMeter("health", "ХП", state.health, MAX_HEALTH)}
-    ${quarryMeter("stamina", "Запас сил", state.stamina, MAX_STAMINA)}`;
-  elements["quarry-actions"].innerHTML = `
-    ${quarryAction("Удар", "strike", "strike", canStrike ?
-      `Урон ${damageToEnemy(STRIKE_DAMAGE, amplified)} · Силы −${STRIKE_STAMINA}` : "Подойдите вплотную", !canStrike || state.stamina < STRIKE_STAMINA)}
-    ${quarryAction("Вспышка", "flare", "flare", flareInRange ?
-      `Урон ${damageToEnemy(FLARE_DAMAGE)} · Силы −${FLARE_STAMINA}` : "Нужна прямая видимость в пределах 3 клеток",
-      !flareInRange || state.stamina < FLARE_STAMINA)}
-    ${quarryAction("Перевести дух", "recoverStamina", "rest", rest ? `Силы +${rest}` : "Полный запас", !rest)}`;
-  const status = elements["quarry-status"];
-  status.innerHTML = `
-    <p class="quarry-intent" data-intent="${battle.intent}">${enemyIntent}</p>
-    <p class="quarry-result"></p>
-    <div class="quarry-secondary">
-      <button type="button" data-action="withdraw" data-value=""${canLeave ? "" : " disabled"}>${leaveText}</button>
-      ${renderOilAction()}
-    </div>`;
-  status.querySelector(".quarry-result").textContent = state.lastResult;
+  elements.pins.innerHTML = pins;
+  elements.legend.innerHTML = legend;
 }
 
 function renderScene() {
@@ -2293,83 +1514,32 @@ function renderScene() {
   elements["scene-tag"].innerHTML = mapType
     ? `${sceneTitle}<span class="scene-tag-detail"> · ${mapType}</span>`
     : standaloneTags[scene] ?? "";
-  if (worldMapOpen) elements.pins.innerHTML = renderWorldPins();
-  else if (scene === "location-map") elements.pins.innerHTML = renderLocationMapPins();
-  else elements.pins.innerHTML = map && !battle ? renderPins(map) : "";
+  renderCurrentMap(scene, battle ? null : map, hub);
   elements["map-plot"].hidden = ["camp", "combat", "settlement"].includes(scene);
-  elements["camp-spots"].hidden = scene !== "camp" || hub.id !== "camp";
-  elements["village-spots"].hidden = scene !== "camp" || hub.id !== "village";
   elements["regional-world-map"].hidden = scene !== "location-map";
-  elements["village-region-name"].textContent = blackwood.name;
-  elements["settlement-spots"].hidden = scene !== "settlement";
-  if (scene === "camp") renderHubSpots();
-  if (scene === "settlement") renderSettlementSpots();
-  let transitionLegend = "";
-  if (map === regions.quarry) {
-    transitionLegend = `<span><b class="legend-cost">${hookEquipped() ? "←" : "Крюк"}</b>${hookEquipped() ? "Спуск из штольни" : "Нужен для спуска"}</span>`;
-  } else if (map === regions.forest) {
-    const bridgeStatus = state.bridgeRestored ? "Восстановлен" : `Ремонт ${hub.at}`;
-    transitionLegend = bridgePatrolWaiting()
-      ? '<span>Патруль перехватывает добычу на пути к Опушке</span>'
-      : `<span><b class="legend-cost">Мост</b>${bridgeStatus}</span>`;
-  }
-  elements.legend.innerHTML = map && !battle ? `
-    <span><i class="legend-dot"></i>Вы здесь</span><span><i class="legend-route"></i>Доступный переход</span>
-    <span>${map === prologue ? '<b class="legend-cost">1</b>' : `<b class="legend-cost">${resourceCost("light", 1)}</b>`}Расход света</span>
-    ${transitionLegend}${scene === "region" ? renderExpeditionLegend(map) : ""}` : "";
-  const intent = battle && ENEMY_INTENTS[battle.intent];
-  elements.encounter.hidden = !battle;
-  elements.encounter.innerHTML = battle ? `<span class="enemy-glyph" aria-hidden="true">⚔︎</span>
-    <h2>${battle.name}</h2>
-    <div class="health-track" aria-hidden="true"><span style="width:${battle.health / ENEMY_HEALTH * 100}%"></span></div>
-    <small>Здоровье противника ${battle.health} / ${ENEMY_HEALTH}</small>
-    <div class="enemy-intent ${battle.intent}">
-      <span class="intent-label">Намерение противника</span>
-      <span class="intent-title">${intent.title}</span>
-      <span class="intent-detail">${intent.detail}</span>
-    </div>` : "";
-  drawRoutes();
+  renderSettlementScene(elements, scene, hub, state, blackwood.name);
+  if (scene === "camp") renderCurrentHubSpots();
+  renderCombatEncounter(elements.encounter, battle);
+  drawCurrentMapRoutes();
   if (changedScreen) window.scrollTo(0, 0);
 }
 
-function renderHubSpots() {
-  const spots = hubSpots();
-  spots.dataset.upgraded = hasLens();
-  const lightHint = spots.querySelector('[data-rest-hint="light"]');
-  lightHint.hidden = !needsLightRefill();
-  lightHint.classList.toggle("low", isLightLow());
-  const staminaHint = spots.querySelector('[data-rest-hint="stamina"]');
-  staminaHint.hidden = !needsStaminaRest();
-  staminaHint.classList.toggle("low", isStaminaCritical());
-  for (const hotspot of spots.querySelectorAll("[data-camp-section]")) {
-    hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === hubSpotSection());
-  }
-}
-
-function renderSettlementSpots() {
-  const layer = elements["settlement-spots"];
-  if (layer.dataset.settlement !== state.selected) {
-    const settlement = SETTLEMENTS[state.selected];
-    layer.dataset.settlement = state.selected;
-    layer.setAttribute("aria-label", settlement.title);
-    layer.innerHTML = Object.entries(settlement.spots).map(([id, spot]) => `
-      <div class="camp-hotspot" style="--spot-x:${spot.x}%;--spot-y:${spot.y}%;--spot-area:polygon(${spot.area})">
-        <span class="village-spot-highlight" aria-hidden="true"></span>
-        <span class="camp-spot-area" aria-hidden="true"></span>
-        <button class="camp-spot settlement-spot" type="button" data-camp-section="${id}" aria-controls="details">${spot.title}</button>
-      </div>`).join("");
-  }
-  for (const spot of layer.querySelectorAll("button")) {
-    spot.setAttribute("aria-pressed", spot.dataset.campSection === state.campSection);
-  }
+function renderCurrentHubSpots() {
+  renderHubSpots(hubSpots(), hubSpotSection(), {
+    upgraded: hasLens(),
+    needsLight: needsLightRefill(),
+    lightLow: isLightLow(),
+    needsStamina: needsStaminaRest(),
+    staminaCritical: isStaminaCritical()
+  });
 }
 
 function closeCampSection() {
   if (state.campSection === null) return;
   state.campSection = null;
   saveProgress();
-  if (state.view === "settlement") renderSettlementSpots();
-  else renderHubSpots();
+  if (state.view === "settlement") renderSettlementSpots(elements["settlement-spots"], state);
+  else renderCurrentHubSpots();
   renderDetails();
   renderQuestHints();
   elements["details-body"].scrollTop = 0;
@@ -2382,15 +1552,11 @@ function render({ showWorldMap = false, showHero = false } = {}) {
   renderNavigation();
   renderHud();
   renderScene();
-  renderQuarryCombat();
+  renderCombatHud();
   renderDetails();
   renderJournal();
   renderProgressButton();
-  const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
-  const intentDetail = isQuarryBattle() && state.battle.intent === "attack"
-    ? `Удар на ${ENEMY_DAMAGE} урона по отмеченным клеткам` : intent?.detail;
-  const currentIntent = intent ? `Намерение противника — ${intent.title.toLowerCase()}. ${intentDetail}.` : "";
-  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, currentIntent].filter(Boolean).join(" ");
+  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
   renderExpeditionEvent();
 }
@@ -2475,61 +1641,17 @@ elements["journal-panel"].addEventListener("click", event => {
   if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
 });
 
-let quarryAnimationPlaying = false;
-
-function quarryFigureMotion(figure, x, y, duration, delay = 0) {
-  const poses = figure.animate([
-    { objectPosition: "0% 50%", offset: 0, easing: "steps(1, end)" },
-    { objectPosition: "50% 50%", offset: .24, easing: "steps(1, end)" },
-    { objectPosition: "100% 50%", offset: .52, easing: "steps(1, end)" },
-    { objectPosition: "50% 50%", offset: .77, easing: "steps(1, end)" },
-    { objectPosition: "0% 50%", offset: 1 }
-  ], { duration, delay });
-  const movement = figure.animate([
-    { translate: "0px 0px", offset: 0 },
-    { translate: `${-x * .24}px ${-y * .24}px`, offset: .24 },
-    { translate: `${x}px ${y}px`, offset: .52 },
-    { translate: "0px 0px", offset: 1 }
-  ], { duration, delay });
-  return [poses.finished, movement.finished];
-}
-
-async function playQuarryStrike(parry) {
-  const hero = elements["quarry-hero"];
-  const guard = elements["quarry-guard"];
-  if (!hero.naturalWidth || !guard.naturalWidth || typeof hero.animate !== "function" ||
-      document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const heroRect = hero.getBoundingClientRect();
-  const guardRect = guard.getBoundingClientRect();
-  const x = guardRect.left + guardRect.width * .5 - heroRect.left - heroRect.width * .5;
-  const y = guardRect.top + guardRect.height * .9 - heroRect.top - heroRect.height * .9;
-  const distance = Math.hypot(x, y);
-  const reach = distance ? Math.min(.23, 28 / distance) : 0;
-  const screen = elements["quarry-combat"];
-  quarryAnimationPlaying = true;
-  screen.setAttribute("aria-busy", "true");
-  try {
-    const motion = quarryFigureMotion(hero, x * reach, y * reach, 550);
-    if (parry) motion.push(...quarryFigureMotion(guard, x * reach * .36, y * reach * .36, 405, 95));
-    await Promise.allSettled(motion);
-  } finally {
-    quarryAnimationPlaying = false;
-    screen.removeAttribute("aria-busy");
-  }
-}
-
 async function performAction(action, value) {
-  if (quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle() && action === "worldMap")) return false;
+  if (quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle(state) && action === "worldMap")) return false;
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
-    const strikeBattle = action === "strike" && isQuarryBattle() ? state.battle : null;
+    const strikeBattle = action === "strike" && isQuarryBattle(state) ? state.battle : null;
     const strikes = strikeBattle?.swordStrikes;
     const parry = strikeBattle?.intent === "guard";
     actions[action](value);
     saveProgress(true);
-    if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(parry);
+    if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(elements, parry);
     const changingEquipment = action === "equip" || action === "equipAmulet";
     render(changingEquipment ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
   } else return false;
@@ -2652,5 +1774,5 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 initializeProgress();
-new ResizeObserver(drawRoutes).observe(elements["map-plot"]);
+new ResizeObserver(drawCurrentMapRoutes).observe(elements["map-plot"]);
 render();
