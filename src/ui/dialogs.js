@@ -1,0 +1,117 @@
+"use strict";
+
+const progressUI = Object.fromEntries([
+  "progress-button", "progress-dialog", "progress-close", "mode-player", "mode-developer",
+  "save-status", "checkpoint-form", "checkpoint-select", "checkpoint-load", "developer-form",
+  "progress-reset"
+].map(id => [id, document.getElementById(id)]));
+
+function renderProgressButton(mode) {
+  const developer = mode === "developer";
+  const button = progressUI["progress-button"];
+  button.textContent = developer ? "DEV" : "↺";
+  button.classList.toggle("developer", developer);
+  button.setAttribute("aria-label", "Прогресс и контрольные точки. Режим " + (developer ? "разработчика" : "игрока"));
+}
+
+function updateSaveStatus(warning, message = "") {
+  const status = progressUI["save-status"];
+  status.dataset.warning = Boolean(warning);
+  status.textContent = warning || message || "Автосохранение включено. У каждого режима своё прохождение.";
+}
+
+function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, fields, warning }) {
+  const developer = mode === "developer";
+  progressUI["mode-player"].setAttribute("aria-pressed", !developer);
+  progressUI["mode-developer"].setAttribute("aria-pressed", developer);
+
+  const select = progressUI["checkpoint-select"];
+  const options = [];
+  if (checkpointLabel !== undefined) {
+    options.push(new Option(checkpointLabel, "latest"));
+  }
+  if (developer) {
+    for (const [key, label] of Object.entries(checkpoints)) options.push(new Option(label, key));
+  }
+  select.replaceChildren(...(options.length ? options : [new Option("Появится после завершения пролога", "")]));
+  select.disabled = !options.length;
+  progressUI["checkpoint-load"].disabled = !options.length;
+
+  const resources = progressUI["developer-form"];
+  resources.hidden = !developer;
+  if (developer) {
+    for (const field of fields) resources.elements.namedItem(field).value = game[field];
+    resources.elements.namedItem("light").max = game.maxLight;
+    resources.elements.namedItem("health").min = healthMin;
+    resources.elements.namedItem("stamina").max = MAX_STAMINA;
+    resources.elements.namedItem("metal").max = Math.max(9999, game.metal);
+    resources.elements.namedItem("cargo").max = Math.max(9999, game.cargo);
+  }
+  updateSaveStatus(warning);
+}
+
+function bindProgressControls({ openMenu, switchMode, loadCheckpoint, applyValues, restart }) {
+  const dialog = progressUI["progress-dialog"];
+  progressUI["progress-button"].addEventListener("click", () => {
+    openMenu();
+    dialog.showModal();
+  });
+  progressUI["progress-close"].addEventListener("click", () => dialog.close());
+  progressUI["mode-player"].addEventListener("click", () => switchMode("player"));
+  progressUI["mode-developer"].addEventListener("click", () => switchMode("developer"));
+  progressUI["checkpoint-form"].addEventListener("submit", loadCheckpoint);
+  progressUI["developer-form"].addEventListener("submit", applyValues);
+  progressUI["progress-reset"].addEventListener("click", restart);
+}
+
+function renderExpeditionDialog(elements, stage, notice) {
+  const dialog = elements["expedition-event-dialog"];
+  if (!stage) {
+    if (dialog.open) dialog.close();
+    return;
+  }
+  if (progressUI["progress-dialog"].open) return;
+
+  const { title, description } = notice;
+  dialog.dataset.stage = stage;
+  elements["expedition-event-title"].textContent = title;
+  elements["expedition-event-description"].textContent = description;
+  if (!dialog.open) dialog.showModal();
+}
+
+function bindExpeditionDialog(elements, { refreshDialog, confirmEvent }) {
+  const dialog = elements["expedition-event-dialog"];
+  progressUI["progress-dialog"].addEventListener("close", refreshDialog);
+  dialog.addEventListener("cancel", event => event.preventDefault());
+  dialog.addEventListener("close", refreshDialog);
+  dialog.addEventListener("submit", event => {
+    event.preventDefault();
+    confirmEvent();
+  });
+}
+
+function renderDepartureWarning(elements, game, hub, { lightLow, staminaLow }) {
+  const light = lightLow
+    ? `<p>Запас света — <strong>${game.light} / ${game.maxLight}</strong>. Фонаря может не хватить на обратный путь.</p>` : "";
+  const stamina = staminaLow
+    ? `<p>Запас сил — <strong>${game.stamina} / ${MAX_STAMINA}</strong>. Сил может не хватить в бою.</p>` : "";
+  if (!light && !stamina) return false;
+  elements["departure-warning"].innerHTML = light + stamina;
+  const dialog = elements["departure-dialog"];
+  const to = hub.to;
+  dialog.querySelector('[value="camp"]').textContent = to[0].toUpperCase() + to.slice(1);
+  dialog.showModal();
+  return true;
+}
+
+function bindDepartureDialog(elements, { canChooseDeparture, performAction }) {
+  elements["departure-dialog"].addEventListener("submit", async event => {
+    event.preventDefault();
+    const action = event.submitter?.value;
+    event.currentTarget.close();
+    if (!canChooseDeparture() || (action !== "camp" && action !== "enter")) return;
+    if (!await performAction(action)) return;
+    const next = action === "camp" ? elements["nav-camp"] : elements["details-body"].querySelector(".action.primary:enabled");
+    next?.focus({ preventScroll: true });
+  });
+}
