@@ -1,25 +1,15 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { createContext, runInContext } = require("node:vm");
-
-const root = path.join(__dirname, "..");
-const context = createContext();
-const scripts = readFileSync(path.join(root, "index.html"), "utf8").matchAll(/<script src="([^"]+)" defer>/g);
-for (const [, file] of scripts) {
-  if (!file.startsWith("src/") || file.startsWith("src/ui/") || file.endsWith("/view.js")) continue;
-  runInContext(readFileSync(path.join(root, file), "utf8"), context, { filename: file });
-}
-const persistence = runInContext(`({
-  createGameState, executeCommand, snapshotGame, restoreGame, restoreSaveSlot, makeDeveloperCheckpoint,
-  createProgressSession, createProgressStorage, PROGRESS_KEY
-})`, context);
+const { executeCommand } = require("../src/core/commands.js");
+const { createGameState } = require("../src/core/state.js");
+const { makeDeveloperCheckpoint } = require("../src/persistence/checkpoints.js");
+const { createProgressSession } = require("../src/persistence/progress.js");
+const { snapshotGame, restoreGame, restoreSaveSlot } = require("../src/persistence/save.js");
+const { createProgressStorage, PROGRESS_KEY } = require("../src/persistence/storage.js");
 
 test("a JSON save restores its checkpoint and a live quarry battle without browser globals", () => {
-  const { executeCommand, makeDeveloperCheckpoint, snapshotGame, restoreSaveSlot, restoreGame } = persistence;
   const game = makeDeveloperCheckpoint("quarryFight");
   game.metal = 15;
   assert.equal(executeCommand(game, { type: "fight" }).ok, true);
@@ -46,7 +36,6 @@ test("a JSON save restores its checkpoint and a live quarry battle without brows
 });
 
 test("restoring older data keeps the existing view, stamina and journal migrations", () => {
-  const { createGameState, snapshotGame, restoreGame } = persistence;
   const legacy = { ...snapshotGame(createGameState()), view: "world", selected: "forest", journal: ["Уже был в деревне."] };
   delete legacy.stamina;
   delete legacy.lastResult;
@@ -58,7 +47,6 @@ test("restoring older data keeps the existing view, stamina and journal migratio
 });
 
 test("progress keeps separate slots and refuses to overwrite a newer save from another tab", () => {
-  const { createProgressSession, createProgressStorage, makeDeveloperCheckpoint, PROGRESS_KEY } = persistence;
   const items = new Map();
   const storage = {
     getItem: key => items.get(key) ?? null,
