@@ -126,9 +126,9 @@ h1, h2, p { margin: 0; }
   pointer-events: none;
 }
 .nav-tab[aria-pressed="true"]::before { inset: 6px 3px; background: var(--brass-edge); }
-.nav-tab[aria-pressed="true"]::after {
+.nav-tab[aria-pressed="true"]::after { inset: 8px 5px; }
+.nav-tab[aria-pressed="true"]::after, .village-plaque-label::after {
   --button-cut: 8px;
-  inset: 8px 5px;
   background: var(--golden-oak);
   box-shadow: inset 0 0 0 1px #28180b, inset 0 0 0 3px #d09b5869, inset 0 0 14px #150b06b3;
 }
@@ -2293,19 +2293,19 @@ h1, h2, p { margin: 0; }
   border-color: transparent;
   background: transparent;
 }
-.action.primary:enabled::before,
-.action.primary:enabled::after {
+:is(.action.primary:enabled, .village-plaque-label)::before,
+:is(.action.primary:enabled, .village-plaque-label)::after {
   position: absolute;
   pointer-events: none;
   content: "";
 }
-:is(.nav-tab[aria-pressed="true"], .action.primary:enabled)::before,
-:is(.nav-tab[aria-pressed="true"], .action.primary:enabled)::after {
+:is(.nav-tab[aria-pressed="true"], .action.primary:enabled, .village-plaque-label)::before,
+:is(.nav-tab[aria-pressed="true"], .action.primary:enabled, .village-plaque-label)::after {
   clip-path: polygon(var(--button-cut) 0, calc(100% - var(--button-cut)) 0, 100% var(--button-cut),
     100% calc(100% - var(--button-cut)), calc(100% - var(--button-cut)) 100%, var(--button-cut) 100%,
     0 calc(100% - var(--button-cut)), 0 var(--button-cut));
 }
-.action.primary:enabled::before {
+.action.primary:enabled::before, .village-plaque-label::before {
   inset: -1px;
   z-index: -2;
   background: var(--brass-edge);
@@ -2318,6 +2318,20 @@ h1, h2, p { margin: 0; }
   box-shadow: inset 0 0 0 1px #28180b, inset 0 0 0 2px #d09b5873;
 }
 .action.primary:enabled:hover::after { background: #674624; }
+.village-spots :is(.camp-hotspot .camp-spot, .village-region-exit .village-region-label) {
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  color: #fff0d8;
+  text-shadow: 0 2px 3px #0b0703;
+  box-shadow: none;
+}
+.village-plaque-label::after { inset: 1px; z-index: -1; }
+.village-spots .camp-spot:is(:focus-visible, [aria-pressed="true"], [data-next-step]) .village-plaque-label::after,
+.village-spots :is(.camp-hotspot, .village-region-exit):hover .village-plaque-label::after,
+.village-region-exit:focus-visible .village-plaque-label::after {
+  filter: brightness(1.2);
+}
 .action.primary:enabled small,
 .action[data-next-step]:enabled small:has(.resource-cost) {
   background: #21140db0;
