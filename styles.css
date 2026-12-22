@@ -382,8 +382,20 @@ h1, h2, p { margin: 0; }
 }
 .scene[data-scene="camp"] .scene-content { --map-ratio: 4 / 3; }
 
-.scene[data-scene="camp"] .map-art,
-.scene[data-scene="camp"] .scene-content::before { display: none; }
+.scene:is([data-scene="camp"], [data-scene="settlement"]) .map-art,
+.scene:is([data-scene="camp"], [data-scene="settlement"]) .scene-content::before { display: none; }
+.scene[data-scene="settlement"] { overflow: hidden; }
+.scene[data-scene="settlement"]::before {
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  background: linear-gradient(#151813bd, #151813ed), var(--settlement-art) center / cover;
+  filter: blur(14px);
+  pointer-events: none;
+  content: "";
+}
+.scene[data-scene="settlement"] .scene-content { --map-ratio: 16 / 9; }
+.scene[data-scene="settlement"] .scene-tag { z-index: 4; }
 .camp-spots {
   position: relative;
   width: 100%;
@@ -519,6 +531,18 @@ h1, h2, p { margin: 0; }
 .village-spots {
   --village-art: url("assets/village-panorama.png");
   background-image: var(--village-art);
+}
+.settlement-spots {
+  --village-art: var(--settlement-art);
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  background-image: var(--settlement-art);
+}
+.settlement-spots .settlement-spot {
+  left: clamp(50px, var(--spot-x), calc(100% - 50px));
+  min-height: clamp(33px, 4.25cqi, 42px);
+  padding-inline: clamp(6px, 1.1cqi, 15px);
+  font-size: clamp(12px, 2.38cqi, 18px);
 }
 .village-spots[data-upgraded="true"]::before {
   background: radial-gradient(ellipse 13% 13% at 78% 37%, #f7b55a29, transparent);
@@ -683,6 +707,7 @@ h1, h2, p { margin: 0; }
 }
 
 .scene[data-scene="camp"] .scene-compass,
+.scene[data-scene="settlement"] .scene-compass,
 .scene[data-scene="combat"] .scene-compass,
 .scene[data-scene="location-map"] .scene-compass { display: none; }
 
@@ -868,6 +893,16 @@ h1, h2, p { margin: 0; }
 }
 .world-pin small { display: block; margin-top: 4px; color: #f2af94; font: 600 11px/1 var(--body); }
 .world-pin.world-camp { font-size: clamp(13px, 1.27vw, 17px); }
+.world-pin.settlement-pin {
+  max-width: min(32%, 224px);
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: clamp(12px, 1.16vw, 18px);
+  white-space: normal;
+  text-align: left;
+}
+.world-pin.settlement-pin > span:last-child { text-wrap: balance; }
 .world-pin.world-region-open,
 .world-pin.world-region-open:hover {
   z-index: 2;
@@ -919,6 +954,8 @@ h1, h2, p { margin: 0; }
 .atlas-icon.forest { clip-path: polygon(49% 1%, 72% 39%, 65% 39%, 84% 67%, 75% 67%, 96% 88%, 57% 88%, 57% 100%, 42% 100%, 42% 88%, 3% 88%, 24% 67%, 16% 67%, 35% 39%, 27% 39%); }
 .atlas-icon.quarry { clip-path: polygon(1% 86%, 41% 13%, 62% 55%, 76% 29%, 99% 86%, 82% 86%, 73% 63%, 62% 80%, 40% 42%, 17% 86%); }
 .atlas-icon.camp { clip-path: polygon(1% 90%, 50% 7%, 99% 90%, 67% 90%, 52% 51%, 35% 90%); }
+.atlas-icon.tower { clip-path: polygon(13% 0, 31% 0, 31% 20%, 43% 20%, 43% 0, 57% 0, 57% 20%, 69% 20%, 69% 0,
+  87% 0, 87% 39%, 78% 47%, 88% 100%, 59% 100%, 59% 70%, 41% 70%, 41% 100%, 12% 100%, 22% 47%, 13% 39%); }
 
 .map-symbol {
   display: inline-grid;
@@ -1097,6 +1134,19 @@ h1, h2, p { margin: 0; }
   background: url("assets/world-atlas.png") 18% 45% / 220% auto;
 }
 .region-preview[data-region="quarry"] { background-position: 100% 51%; }
+.settlement-preview { background: var(--settlement-art) center / cover; }
+.scene[data-settlement="city"], .settlement-preview[data-region="city"] {
+  --settlement-art: url("assets/settlements/city.jpg");
+}
+.scene[data-settlement="bandit-camp"], .settlement-preview[data-region="bandit-camp"] {
+  --settlement-art: url("assets/settlements/bandit-camp.jpg");
+}
+.scene[data-settlement="watchtower"], .settlement-preview[data-region="watchtower"] {
+  --settlement-art: url("assets/settlements/watchtower.jpg");
+}
+.scene[data-settlement="forest-hut"], .settlement-preview[data-region="forest-hut"] {
+  --settlement-art: url("assets/settlements/forest-hut.jpg");
+}
 .world-summary {
   overflow: hidden;
   padding: 10px;
@@ -1820,6 +1870,14 @@ h1, h2, p { margin: 0; }
   .fullscreen-button { display: none; }
 }
 
+@media (max-width: 600px) {
+  .world-pin.settlement-pin {
+    max-width: 35%;
+    min-height: 34px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}
 @media (max-width: 470px) {
   .playfield { --map-ratio: 1 / 1; }
   .nav-tab { flex-direction: column; gap: 1px; font-size: 13px; }
@@ -2216,4 +2274,221 @@ h1, h2, p { margin: 0; }
   .quarry-combat { grid-template: repeat(5,auto) / minmax(0,1fr); }
   .quarry-combat > .quarry-turn-controls { grid-area: 4 / 1; place-self: center; margin-inline: var(--quarry-margin); }
   .quarry-combat > .quarry-status { grid-area: 5 / 1; }
+}
+
+/* Shared materials from the settlement and combat interface references. */
+.game-shell {
+  --carved-wood: url("assets/interface/oak-grain.jpg");
+  --carved-prow: url("assets/interface/carved-prow.png");
+  --carved-rosette: url("assets/interface/sun-rosette.png");
+  --iron-carving-left: url("assets/interface/iron-carving-left.png");
+  --iron-carving-right: url("assets/interface/iron-carving-right.png");
+  --wood-border: #99774f;
+  --wood-ivory: #f1d9b5;
+  --wood-inlay: #dbad70;
+}
+.settlement-ui .topbar {
+  isolation: isolate;
+  border-bottom-color: #8f704f;
+  box-shadow: inset 0 -2px 0 #251b135e, 0 3px 9px #100b088a;
+}
+.settlement-ui .topbar-inner {
+  background: linear-gradient(#100d0966, #100d09b3), var(--carved-wood) 50% 44% / 288px auto;
+  box-shadow: inset 0 1px #99754f9e, inset 0 -1px #ac865748;
+}
+.settlement-ui .nav-tab { color: var(--wood-ivory); }
+.settlement-ui .nav-tab:enabled:hover { color: var(--gold-bright); }
+.settlement-ui .nav-tab:disabled { color: #aaa192; }
+.settlement-ui .nav-tab::after { background: #bd96585c; }
+.settlement-ui .nav-tab[aria-pressed="true"]::before {
+  border: 1px solid #d1a36b;
+  background: linear-gradient(#a5682770, #4e2c11b0), var(--carved-wood) center / 215px auto;
+  box-shadow: inset 0 0 0 2px #f1c48448, inset 0 0 13px #f5a34044;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.settlement-ui .hud::before,
+.settlement-ui .hud::after,
+.settlement-ui .stat::before,
+.settlement-ui .stat::after,
+.settlement-ui .hud .stat-icon::before,
+.settlement-ui .hud .stat-icon::after { content: none; }
+.settlement-ui .hud { gap: 0; padding: 0; }
+.settlement-ui .stat {
+  min-height: 49px;
+  border-left: 1px solid #a780535e;
+  padding: 5px 8px;
+}
+.settlement-ui .stat-label { color: #ebd6b7; }
+.settlement-ui .stat-value { color: var(--wood-ivory); }
+.settlement-ui .stat.low .stat-value { color: var(--danger); }
+.settlement-ui .stat[data-resource="light"] img { filter: drop-shadow(0 0 4px #dd863a56); }
+.settlement-ui .topbar-controls .icon-button,
+.settlement-ui .details .icon-button {
+  border-color: #80654a;
+  background: linear-gradient(#2e2114a8, #16120ff2), var(--carved-wood) center / 175px auto;
+  color: #eed5ad;
+}
+
+.settlement-ui :is(.journal, .details) {
+  position: relative;
+  background: linear-gradient(#19130d82, #120e0bcc), var(--carved-wood) center top / 100% auto repeat-y;
+  box-shadow: inset 0 0 0 1px #96734d, inset 0 0 0 4px #1b1311, inset 0 0 18px #100c09a6;
+}
+.settlement-ui :is(.journal, .details)::before,
+.settlement-ui :is(.journal, .details)::after {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 26px;
+  height: 29px;
+  background: url("./assets/interface/iron-corner.png") center / contain no-repeat;
+  pointer-events: none;
+  content: "";
+}
+.settlement-ui :is(.journal, .details)::before { left: 0; }
+.settlement-ui :is(.journal, .details)::after { right: 0; transform: scaleX(-1); }
+.settlement-ui :is(.journal, .details) .panel-title {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  border-bottom-color: #bb8b5499;
+  color: var(--wood-ivory);
+  font-size: clamp(25px, 2.1vw, 34px);
+  text-shadow: 0 2px 3px #100c08;
+}
+.settlement-ui .journal .panel-title::before {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: var(--carved-rosette) center / contain no-repeat;
+  mask-image: radial-gradient(circle, #000 57%, transparent 74%);
+  content: "";
+}
+.settlement-ui .details .panel-title { justify-content: center; }
+.settlement-ui .details-title h3 { color: var(--wood-ivory); }
+.settlement-ui .description { color: #d8c5ae; }
+.settlement-ui :is(.objective, .action-result, .quest-tabs, .quest-select, .quest-list .done) {
+  border-color: #8e6d49;
+  background: linear-gradient(#28201687, #15110dd9), var(--carved-wood) center / 250px auto;
+  color: var(--wood-ivory);
+  box-shadow: inset 0 0 0 1px #c49b5e16;
+}
+.settlement-ui .quest-tabs { gap: 4px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.settlement-ui .quest-tabs button {
+  border-color: #8a6c4d;
+  background: #221a15b8;
+  color: #eee0c5;
+  font-family: var(--display);
+  font-size: 13px;
+}
+.settlement-ui .quest-tabs button[aria-selected="true"] {
+  border-color: #c99562;
+  background: repeating-linear-gradient(45deg, #ce8a4623 0 1px, transparent 1px 6px) bottom / auto 5px no-repeat,
+    linear-gradient(#633821, #41281f);
+  color: #ffe2b6;
+}
+.settlement-ui .quest-select:hover,
+.settlement-ui .quest-select[aria-pressed="true"] { border-color: var(--wood-inlay); }
+.settlement-ui .quest-select[aria-pressed="true"] { box-shadow: inset 0 0 16px #cf873f2c; }
+.settlement-ui .quest-text { color: #d8c8b0; }
+.settlement-ui .quest-pin-icon { color: #c89872; }
+.settlement-ui .quest-select[aria-pressed="true"] .quest-pin-icon { color: var(--gold-bright); }
+.settlement-ui .details .action:enabled,
+.settlement-ui .camp-spot:not(.village-region-label) {
+  border-color: var(--wood-border);
+  background: linear-gradient(#2420175c, #19120cdb), var(--carved-wood) center / 236px auto;
+  color: var(--wood-ivory);
+  font-family: var(--display);
+  box-shadow: inset 0 0 0 2px #a37c492e, 0 2px 5px #0c0906b5;
+}
+.settlement-ui .details .action:enabled { font-size: 15px; font-weight: 400; }
+.settlement-ui .details .action:enabled small { color: #e7cba3; }
+.settlement-ui .details .action:disabled { border-color: #5b5041; background: #211b17; }
+.settlement-ui .details :is(.action.primary,.action[data-next-step]):enabled,
+.settlement-ui :is(.camp-hotspot:hover .camp-spot, .camp-spot:is(:focus-visible,[aria-pressed="true"])):not(.village-region-label) {
+  border-color: #e8b77b;
+  background: linear-gradient(#815826a1, #392514e9), var(--carved-wood) center / 236px auto;
+  color: #ffe2b6;
+  box-shadow: inset 0 0 0 2px #eec18232, 0 0 10px #b57a3b55;
+}
+.settlement-ui .details .action:enabled:hover {
+  border-color: #f0ca92;
+  box-shadow: inset 0 0 0 2px #f1bc8140, inset 0 0 14px #c58b4655;
+}
+.settlement-ui .details .action.primary small { background: #1e130c43; }
+.settlement-ui .details .action.primary .action-note { color: #f1c88e; }
+
+@media (min-width: 1480px) {
+  .settlement-ui .topbar-inner { padding-left: 76px; }
+  .settlement-ui .topbar::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    width: 75px;
+    background: var(--carved-prow) left center / 75px auto no-repeat;
+    mask-image: linear-gradient(90deg,#000 77%,transparent);
+    pointer-events: none;
+    content: "";
+  }
+  .settlement-ui .hud { flex-basis: 690px; }
+  .settlement-ui .stat { --stat-icon-size: 31px; }
+  .settlement-ui .stat-reading {
+    grid-template: auto 5px / minmax(0,auto) minmax(0,auto);
+    align-items: baseline;
+    column-gap: 4px;
+  }
+  .settlement-ui .stat-label { font-size: clamp(12px, .89vw, 16px); white-space: nowrap; }
+  .settlement-ui .stat-value { flex-wrap: nowrap; font-size: clamp(17px, 1.1vw, 22px); white-space: nowrap; }
+  .settlement-ui .stat-value small { font-size: .79em; }
+  .settlement-ui .stat-reading :is(.stat-meter,.stat-carried) { grid-column: 1 / -1; }
+}
+@media (max-width: 470px) {
+  .settlement-ui .stat { padding: 4px 3px; }
+}
+
+.quarry-combat {
+  --quarry-edge: #a98055;
+  --quarry-face: linear-gradient(140deg,#1b140d75,#100d09ad), var(--carved-wood) center / 250px auto;
+}
+.quarry-frame::before {
+  box-shadow: inset 0 0 0 2px #ab82534d, inset 0 0 12px #160d08a1;
+}
+.quarry-combat :is(.quarry-order,.quarry-character,.quarry-turn-controls)::before {
+  --quarry-corner-size: clamp(28px, 3.15vw, 55px);
+  background: var(--iron-carving-left) top left / var(--quarry-corner-size) auto no-repeat,
+    var(--iron-carving-right) top right / var(--quarry-corner-size) auto no-repeat,
+    var(--quarry-face);
+}
+.quarry-combat .quarry-order::before { --quarry-corner-size: clamp(18px, 1.5vw, 26px); }
+.quarry-combat .quarry-character::before {
+  background: var(--iron-carving-left) top left / var(--quarry-corner-size) auto no-repeat,
+    var(--iron-carving-right) right bottom / clamp(26px,2.8vw,45px) auto no-repeat,
+    var(--quarry-face);
+}
+.quarry-combat :is(.quarry-order,.quarry-character,.quarry-turn-controls) {
+  filter: drop-shadow(0 2px 5px #0e0a08d1);
+}
+.quarry-order h2 { position: relative; text-shadow: 0 2px 3px #100c08; }
+.quarry-order-card[aria-current] { --quarry-edge: #ffcf81; }
+.quarry-action:enabled,
+.quarry-skip {
+  --quarry-edge: #be965f;
+  --quarry-face: linear-gradient(#402b1887,#1e160dbb), var(--carved-wood) center / 184px auto;
+}
+.quarry-action:disabled {
+  --quarry-face: linear-gradient(#191410bd,#16120ff0), var(--carved-wood) center / 184px auto;
+}
+:is(.quarry-action, .quarry-skip):enabled:is(:hover, :focus-visible) {
+  --quarry-edge: #ffdb9b;
+  --quarry-face: linear-gradient(#6b4625b2,#2a1e13cb), var(--carved-wood) center / 184px auto;
+}
+.quarry-meter-track {
+  border-color: #ab8156;
+  box-shadow: inset 0 1px 2px #100b08;
+}
+.quarry-terrain { border-left-color: #b0875473; }
+.quarry-secondary > button {
+  background: linear-gradient(#2e2116ad,#1c1510e6), var(--carved-wood) center / 220px auto;
 }
