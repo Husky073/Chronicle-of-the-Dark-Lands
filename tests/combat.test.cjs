@@ -2,25 +2,38 @@
 
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
-const path = require("node:path");
+const { createRequire } = require("node:module");
 const test = require("node:test");
-const { createContext, runInContext } = require("node:vm");
+const { compileFunction } = require("node:vm");
+const { createGameState } = require("../src/core/state.js");
+const battle = require("../src/combat/battle.js");
+const rules = require("../src/combat/rules.js");
+const view = require("../src/combat/view.js");
 
 function loadCombat(flareRange) {
-  const context = createContext();
-  for (const file of [
-    "src/core/state.js", "src/combat/quarry-board.js", "src/combat/rules.js", "src/combat/battle.js", "src/combat/view.js"
-  ]) {
-    let source = readFileSync(path.join(__dirname, "..", file), "utf8");
-    if (file === "src/combat/rules.js" && flareRange !== undefined) {
-      assert.match(source, /const FLARE_RANGE = \d+;/);
-      source = source.replace(/const FLARE_RANGE = \d+;/, `const FLARE_RANGE = ${flareRange};`);
-    }
-    runInContext(source, context, { filename: file });
+  if (flareRange === undefined) return { createGameState, ...battle, ...rules, ...view };
+
+  function evaluate(filename, source, resolve) {
+    const module = { exports: {} };
+    compileFunction(source, ["require", "module"], { filename })(resolve, module);
+    return module.exports;
   }
-  return runInContext(`({
-    createGameState, beginBattle, advanceBattle, resolveCombatTurn, renderQuarryCombat, quarryThreat
-  })`, context);
+
+  const rulesPath = require.resolve("../src/combat/rules.js");
+  const source = readFileSync(rulesPath, "utf8");
+  assert.match(source, /const FLARE_RANGE = \d+;/);
+  const shorterRules = evaluate(
+    rulesPath, source.replace(/const FLARE_RANGE = \d+;/, `const FLARE_RANGE = ${flareRange};`), createRequire(rulesPath)
+  );
+
+  function withShorterRules(file) {
+    const filename = require.resolve(file);
+    const localRequire = createRequire(filename);
+    return evaluate(filename, readFileSync(filename, "utf8"), request =>
+      localRequire.resolve(request) === rulesPath ? shorterRules : localRequire(request)
+    );
+  }
+  return { createGameState, ...withShorterRules("../src/combat/battle.js"), ...shorterRules, ...withShorterRules("../src/combat/view.js") };
 }
 
 function quarryBattle(combat, enemyHex, stamina = 6) {

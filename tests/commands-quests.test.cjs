@@ -1,21 +1,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { createContext, runInContext } = require("node:vm");
-
-const root = path.join(__dirname, "..");
-const context = createContext();
-const scripts = readFileSync(path.join(root, "index.html"), "utf8").matchAll(/<script src="([^"]+)" defer>/g);
-for (const [, file] of scripts) {
-  if (!file.startsWith("src/") || file.startsWith("src/ui/") || file.endsWith("/view.js")) continue;
-  runInContext(readFileSync(path.join(root, file), "utf8"), context, { filename: file });
-}
-const { createGameState, executeCommand, describeQuests, questHintPoints, resolveQuestHints } = runInContext(
-  "({ createGameState, executeCommand, describeQuests, questHintPoints, resolveQuestHints })", context
-);
+const { executeCommand } = require("../src/core/commands.js");
+const { createGameState } = require("../src/core/state.js");
+const { questHintPoints, resolveQuestHints } = require("../src/quests/hints.js");
+const { describeQuests } = require("../src/quests/model.js");
 
 test("rest and the campfire command use the same settlement rule", () => {
   const village = { ...createGameState(), view: "camp", campSection: "fire", health: 3, light: 1, stamina: 1 };

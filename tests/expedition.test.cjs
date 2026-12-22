@@ -1,28 +1,14 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { createContext, runInContext } = require("node:vm");
-
-const context = createContext();
-for (const file of [
-  "src/core/state.js", "src/map/data.js", "src/map/routes.js", "src/settlements/model.js",
-  "src/combat/quarry-board.js", "src/combat/rules.js", "src/combat/battle.js", "src/expedition/expedition.js",
-  "src/expedition/movement.js", "src/expedition/events.js", "src/expedition/loot.js"
-]) {
-  runInContext(readFileSync(path.join(__dirname, "..", file), "utf8"), context, { filename: file });
-}
+const { createGameState } = require("../src/core/state.js");
 const {
-  createGameState, startExpedition, moveTo, explorePoint, collect, routeToExit, startFight, fightTurn,
-  finishExpedition, pendingExpeditionEvent, acknowledgeExpeditionEvent, resolveCache, hideFromGuards,
-  bribeGuards, takeCrate, leaveCrate, links, useOil
-} = runInContext(`({
-  createGameState, startExpedition, moveTo, explorePoint, collect, routeToExit, startFight, fightTurn,
-  finishExpedition, pendingExpeditionEvent, acknowledgeExpeditionEvent, resolveCache, hideFromGuards,
-  bribeGuards, takeCrate, leaveCrate, links, useOil
-})`, context);
+  explorePoint, startFight, pendingExpeditionEvent, acknowledgeExpeditionEvent, resolveCache, hideFromGuards, bribeGuards
+} = require("../src/expedition/events.js");
+const { startExpedition, fightTurn, finishExpedition } = require("../src/expedition/expedition.js");
+const { collect, takeCrate, leaveCrate } = require("../src/expedition/loot.js");
+const { moveTo, routeToExit, links, useOil } = require("../src/expedition/movement.js");
 
 function forestRun() {
   return { ...createGameState(), view: "location-map", selected: "forest" };

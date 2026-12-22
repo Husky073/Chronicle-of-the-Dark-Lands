@@ -1,20 +1,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { createContext, runInContext } = require("node:vm");
-
-const context = createContext();
-for (const file of [
-  "src/core/state.js", "src/ui/state.js", "src/combat/quarry-board.js", "src/combat/rules.js",
-  "src/combat/battle.js", "src/persistence/save.js"
-]) {
-  runInContext(readFileSync(path.join(__dirname, "..", file), "utf8"), context, { filename: file });
-}
-const { createGameSession, createGameState, createUIState, resolveCombatTurn, snapshotGame, updateUIForRun } =
-  runInContext("({ createGameSession, createGameState, createUIState, resolveCombatTurn, snapshotGame, updateUIForRun })", context);
+const { resolveCombatTurn } = require("../src/combat/rules.js");
+const { createGameSession, createGameState } = require("../src/core/state.js");
+const { snapshotGame } = require("../src/persistence/save.js");
+const { createUIState, updateUIForRun } = require("../src/ui/state.js");
 
 test("a combat turn changes only the run it receives", () => {
   const first = createGameSession();
