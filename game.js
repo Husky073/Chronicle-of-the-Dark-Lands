@@ -1119,7 +1119,7 @@ function button(label, action, { detail = "", note = "", value = "", primary = f
   const pressedAttribute = pressed === undefined ? "" : ` aria-pressed="${pressed}"`;
   const hint = note ? `<span class="action-note">${note}</span>` : "";
   return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${action}" data-value="${value}"${pressedAttribute}${disabled ? " disabled" : ""}>
-    <span>${label}${hint}</span>${detail ? `<small>${detail}</small>` : primary ? '<span class="action-arrow" aria-hidden="true">→</span>' : ""}
+    <span class="action-label">${label}${hint}</span>${detail ? `<small>${detail}</small>` : primary ? '<span class="action-arrow" aria-hidden="true">→</span>' : ""}
   </button>`;
 }
 
@@ -2275,8 +2275,6 @@ function renderScene() {
   const scene = worldMapOpen ? "world-map" : battle ? "combat" : state.view;
   const changedScreen = elements.scene.dataset.scene !== scene || elements["hero-panel"].hidden === heroOpen;
   elements.scene.dataset.scene = scene;
-  elements.scene.closest(".game-shell").classList.toggle("settlement-ui",
-    !heroOpen && (scene === "camp" || scene === "settlement"));
   elements.scene.dataset.region = state.region;
   elements.scene.dataset.settlement = scene === "settlement" ? state.selected : "";
   const location = battle?.crossing ? "Мост к Просеке" : map?.points[state.point]?.name;
