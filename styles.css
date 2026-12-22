@@ -1,5 +1,6 @@
 @import url("src/map/map.css");
 @import url("src/combat/combat.css");
+@import url("src/settlements/settlements.css");
 
 :root {
   color-scheme: dark;
@@ -344,294 +345,6 @@ h1, h2, p { margin: 0; }
   content: "";
 }
 
-.scene[data-scene="camp"] .scene-content { --map-ratio: 4 / 3; }
-
-.scene:is([data-scene="camp"], [data-scene="settlement"]) .scene-content::before { display: none; }
-.scene[data-scene="settlement"] { overflow: hidden; }
-.scene[data-scene="settlement"]::before {
-  position: absolute;
-  inset: -18px;
-  z-index: -1;
-  background: linear-gradient(#151813bd, #151813ed), var(--settlement-art) center / cover;
-  filter: blur(14px);
-  pointer-events: none;
-  content: "";
-}
-.scene[data-scene="settlement"] .scene-content { --map-ratio: 16 / 9; }
-.scene[data-scene="settlement"] .scene-tag { z-index: 4; }
-.camp-spots {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  background: url("assets/camp-workshop.png") center / cover;
-}
-.camp-spots[data-upgraded="true"]::before {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 24% 28% at 86% 49%, #f7b55a2e, transparent);
-  content: "";
-  pointer-events: none;
-}
-.camp-hotspot {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.camp-hotspot::before {
-  position: absolute;
-  z-index: 1;
-  inset: var(--spot-highlight-inset);
-  background: var(--spot-highlight) center / 100% 100% no-repeat;
-  opacity: 0;
-  transition: opacity .15s ease-out;
-  pointer-events: none;
-  content: "";
-}
-
-.camp-spot-area {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  clip-path: var(--spot-area);
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.camp-spot {
-  position: absolute;
-  z-index: 3;
-  top: var(--spot-y);
-  left: var(--spot-x);
-  min-height: 42px;
-  padding: 6px 15px;
-  transform: translate(-50%, -50%);
-  border: 1px solid #baa47c;
-  border-radius: 3px;
-  background: linear-gradient(#2d2a22, #181a16);
-  box-shadow: inset 0 0 0 2px #d4af6820, 0 3px 15px #090b07ba;
-  color: #f9eed8;
-  font-size: var(--type-base); line-height: 1.15;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-
-.camp-rest-hints {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 6px);
-  display: flex;
-  gap: 5px;
-  transform: translateY(-50%);
-}
-
-.camp-rest-hint {
-  --stat-icon-size: clamp(26px, 3vw, 38px);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-}
-
-.camp-rest-hint.low {
-  border-color: var(--danger);
-  background: #39211a;
-}
-.camp-rest-hint.low img { filter: hue-rotate(-38deg) saturate(1.4); }
-.camp-stamina-hint img { filter: sepia(1) saturate(1.7); }
-.camp-stamina-hint.low img { filter: sepia(1) saturate(2.5) hue-rotate(-38deg); }
-
-/* The areas and image crops use percentages of the same 4:3 camp art. */
-.camp-hotspot-fire {
-  --spot-x: 23%;
-  --spot-y: 83%;
-  --spot-highlight: url("assets/camp-hover/fire.webp");
-  --spot-highlight-inset: 59.669% 56.699% 4.052% 0;
-  --spot-area: polygon(
-    1.5% 78.6%, 5.5% 76.7%, 13.6% 76.3%, 15.6% 74.7%, 17.4% 68%, 21.8% 69.9%,
-    27.5% 70.4%, 28.9% 64.3%, 30.5% 62.4%, 32.9% 62.5%, 36.7% 80.9%,
-    39.8% 81.6%, 41% 84.8%, 40.6% 91.9%, 38% 93.3%, 33.4% 92.6%, 32.3% 90.7%,
-    29.1% 93.6%, 20.4% 94.2%, 10.9% 93.2%, 7.9% 90.8%, 2.8% 89.6%, 1.7% 85.8%
-  );
-}
-
-.camp-hotspot-storage {
-  --spot-x: 25%;
-  --spot-y: 53%;
-  --spot-highlight: url("assets/camp-hover/storage.webp");
-  --spot-highlight-inset: 30.939% 56.768% 29.098% 8.425%;
-  --spot-area: polygon(
-    11.1% 55.1%, 13.3% 38.7%, 13.9% 33.9%, 15.5% 33.2%, 20.2% 36.4%, 37.2% 40.8%,
-    38.2% 42.1%, 37.7% 46.5%, 41% 66.9%, 36.3% 68.6%, 33.5% 68.1%, 32.3% 63.7%,
-    30.6% 62.6%, 28.7% 67.5%, 17.8% 69.3%, 11.9% 66.6%, 10.5% 60.4%
-  );
-}
-
-.camp-hotspot-workshop {
-  --spot-x: 82%;
-  --spot-y: 54%;
-  --spot-highlight: url("assets/camp-hover/workshop.webp");
-  --spot-highlight-inset: 22.744% 0 18.14% 54.489%;
-  --spot-area: polygon(
-    57% 41.7%, 61.4% 39%, 66.4% 38.3%, 72% 36.5%, 86.5% 32%, 100% 27.4%, 100% 76.3%,
-    94.5% 76.7%, 89.8% 73.6%, 76.7% 73.4%, 74.7% 71.5%, 65.5% 72.2%, 59.8% 71.5%,
-    59.1% 65.5%, 62.7% 62%, 62.8% 48.7%, 59.8% 43.6%, 57.8% 44.3%
-  );
-}
-
-.camp-hotspot:has(.camp-spot:is(:focus-visible, [aria-pressed="true"]))::before { opacity: 1; }
-
-@media (hover: hover) {
-  .camp-hotspot:hover::before { opacity: 1; }
-}
-
-.camp-hotspot:hover .camp-spot,
-.camp-spot:is(:focus-visible, [aria-pressed="true"]) {
-  border-color: #ffda94;
-  background: linear-gradient(#503b24, #282119);
-  box-shadow: inset 0 0 0 2px #ecc07f45, 0 0 18px #d9903f5c;
-  color: #fff1d1;
-}
-
-.village-spots {
-  --village-art: url("assets/village-panorama.png");
-  background-image: var(--village-art);
-}
-.settlement-spots {
-  --village-art: var(--settlement-art);
-  container-type: inline-size;
-  aspect-ratio: 16 / 9;
-  background-image: var(--settlement-art);
-}
-.settlement-spots .settlement-spot {
-  left: clamp(50px, var(--spot-x), calc(100% - 50px));
-  min-height: clamp(33px, 4.25cqi, 42px);
-  padding-inline: clamp(6px, 1.1cqi, 15px);
-  font-size: clamp(var(--type-caption), 2.38cqi, var(--type-label));
-}
-.village-spots[data-upgraded="true"]::before {
-  background: radial-gradient(ellipse 13% 13% at 82% 35%, #f7b55a29, transparent);
-}
-.village-spot-highlight {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 0 1px #ffdeb0) drop-shadow(0 0 2px #ffc46b) drop-shadow(0 0 5px #e8a148);
-  transition: opacity .15s ease-out;
-}
-.village-spot-highlight::before {
-  position: absolute;
-  inset: 0;
-  clip-path: var(--spot-area);
-  background: linear-gradient(#ffc47a1c, #ffc47a0e), var(--village-art) center / cover;
-  content: "";
-}
-.camp-hotspot:has(.camp-spot:is(:focus-visible, [aria-pressed="true"])) .village-spot-highlight { opacity: 1; }
-@media (hover: hover) {
-  .camp-hotspot:hover .village-spot-highlight { opacity: .82; }
-}
-
-/* Village hit areas follow the artwork's 4:3 coordinates. */
-.village-region-exit {
-  --spot-x: 51.7%;
-  --spot-y: 93.4%;
-  --spot-area: polygon(
-    40.7% 75.4%, 43.6% 73.5%, 46.8% 71.9%, 49.6% 70.3%, 53.4% 70.7%, 56.1% 72.7%,
-    57.7% 75.3%, 60% 77.5%, 62.2% 80.7%, 63.7% 84.6%, 64.2% 87.7%, 65.1% 90.9%,
-    65.7% 94.5%, 67.7% 100%, 36% 100%, 37.4% 96%, 37.2% 93.4%, 36.9% 90.9%,
-    36.9% 87.6%, 35.5% 85.5%, 37% 83.6%, 38.7% 81%, 39.8% 78.2%
-  );
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  pointer-events: none;
-}
-.village-region-exit .village-spot-highlight {
-  mask-image: linear-gradient(transparent 71%, #000 79% 97%, transparent);
-}
-.village-region-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding-inline: 11px;
-  font-size: var(--type-base);
-}
-.village-region-exit:hover .village-region-label,
-.village-region-exit:focus-visible .village-region-label {
-  border-color: #ffda94;
-  background: linear-gradient(#503b24, #282119);
-  box-shadow: inset 0 0 0 2px #ecc07f45, 0 0 18px #d9903f5c;
-  color: #fff1d1;
-}
-.village-region-exit:focus-visible { outline: none; }
-.village-region-exit:focus-visible .village-region-label { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
-.village-region-exit:focus-visible .village-spot-highlight { opacity: .92; }
-@media (hover: hover) {
-  .village-region-exit:hover .village-spot-highlight { opacity: .92; }
-}
-
-@media (max-width: 380px) {
-  .village-spots .village-hotspot-craft { --spot-y: 71%; }
-}
-
-.village-hotspot-tavern {
-  --spot-x: 46.5%;
-  --spot-y: 52.9%;
-  --spot-area: polygon(
-    11.9% 32.7%, 16% 25.6%, 19.5% 19.5%, 25% 19.1%, 25% 15.8%, 26.1% 15%,
-    29.3% 14.7%, 30.1% 15.2%, 30.2% 18.2%, 36.6% 17.1%, 44% 16.3%, 47.5% 15.7%,
-    47.3% 13.8%, 48.7% 13.3%, 50.1% 14.1%, 50.6% 15.9%, 49.7% 18%, 54.4% 24.4%,
-    57.2% 23.7%, 57.8% 24.8%, 57% 26.8%, 60.4% 28.3%, 61.6% 29.3%, 61.6% 30.4%,
-    60.4% 30.4%, 60.7% 32.2%, 60.6% 35.3%, 59.8% 36.2%, 58.1% 37.3%, 56.4% 36.4%,
-    55.6% 35.2%, 55.5% 38.4%, 59.9% 39.2%, 62.8% 39.3%, 63.3% 40.2%, 63.1% 44.7%,
-    62.2% 45.4%, 61.7% 47.8%, 59.8% 49.4%, 57.2% 49.8%, 56.6% 50.8%, 52.3% 51.4%,
-    45.5% 51.7%, 43.8% 50.6%, 41.6% 50.8%, 39.8% 51.7%, 38.1% 51.2%, 37.1% 48.3%,
-    34% 47.8%, 27.9% 45.1%, 22.1% 42.6%, 16.6% 40.6%, 12.8% 39.3%, 12.7% 33.6%
-  );
-}
-
-.village-hotspot-craft {
-  --spot-x: 21%;
-  --spot-y: 77.1%;
-  --spot-area: polygon(
-    0.5% 49.9%, 3.3% 45.6%, 6.8% 40.7%, 9.3% 37.5%, 11.3% 38%, 15.7% 40.1%,
-    21.6% 41.7%, 27.2% 44.8%, 34.6% 50.5%, 34.5% 51.6%, 33.4% 51.6%, 33.6% 56.9%,
-    34.7% 58.8%, 35.8% 63.4%, 36.2% 67.8%, 36.9% 68.6%, 36.9% 71.1%, 32.7% 72.9%,
-    29.2% 74%, 26.4% 75%, 21.3% 75%, 19.5% 73.8%, 15.7% 73.2%, 11.1% 72.3%,
-    8.4% 72.2%, 5.1% 70.5%, 3.6% 68%, 3.1% 63.2%, 3.1% 56%, 2.4% 51.8%,
-    0.9% 50.9%
-  );
-}
-
-.village-hotspot-forge {
-  --spot-x: 82.5%;
-  --spot-y: 75.4%;
-  --spot-area: polygon(
-    63.3% 54.4%, 67.5% 50.8%, 70.4% 48.3%, 74.9% 44.9%, 78.5% 42.4%, 79.5% 41.7%,
-    82.5% 41.9%, 86% 41.4%, 86.3% 36.9%, 88.2% 35.9%, 90.8% 35.5%, 93.6% 35.7%,
-    94.5% 37.1%, 93.6% 38.1%, 94% 43%, 96% 44.5%, 100% 47.9%, 100% 68.4%,
-    98.6% 70.2%, 95.2% 70.8%, 91.5% 73.8%, 88.1% 73.8%, 85.4% 72.7%, 82.6% 72.6%,
-    79.1% 72.1%, 77.2% 73.3%, 74.4% 73.2%, 71.5% 72.3%, 69.9% 70.7%, 68% 71.5%,
-    66% 70.3%, 64.8% 68.8%, 64.9% 61.4%, 64.5% 55.6%, 63.3% 55.5%
-  );
-}
-
-.village-hotspot-alchemist {
-  --spot-x: 78.9%;
-  --spot-y: 43.4%;
-  --spot-area: polygon(
-    67.9% 30.1%, 69.2% 28.1%, 71.8% 24.4%, 74% 21.2%, 75.3% 20.1%, 78.5% 20.3%,
-    81.8% 19.7%, 84.6% 20.5%, 87% 21.6%, 89.2% 23.7%, 91.4% 25.4%, 93% 27.9%,
-    93.4% 29.3%, 92.7% 29.9%, 91.6% 30%, 91.6% 34.9%, 89.2% 35.5%, 87.5% 35.9%,
-    86.3% 36.9%, 86.3% 39.5%, 84.9% 39.6%, 83.8% 40.9%, 80.5% 41.9%, 76.7% 42.5%,
-    74.4% 42.1%, 71.4% 41.3%, 69.6% 40.6%, 68.9% 38.7%, 69.1% 33%, 68.6% 30.8%
-  );
-}
-
 .scene-tag {
   position: absolute;
   top: 20px;
@@ -679,19 +392,6 @@ h1, h2, p { margin: 0; }
   line-height: 1.45;
 }
 
-.settlement-preview { background: var(--settlement-art) center / cover; }
-.scene[data-settlement="city"], .settlement-preview[data-region="city"] {
-  --settlement-art: url("assets/settlements/city.jpg");
-}
-.scene[data-settlement="bandit-camp"], .settlement-preview[data-region="bandit-camp"] {
-  --settlement-art: url("assets/settlements/bandit-camp.jpg");
-}
-.scene[data-settlement="watchtower"], .settlement-preview[data-region="watchtower"] {
-  --settlement-art: url("assets/settlements/watchtower.jpg");
-}
-.scene[data-settlement="forest-hut"], .settlement-preview[data-region="forest-hut"] {
-  --settlement-art: url("assets/settlements/forest-hut.jpg");
-}
 .hero-panel {
   position: relative;
   display: flex;
@@ -897,49 +597,9 @@ h1, h2, p { margin: 0; }
   .hero-stat .stat-meter { width: 100%; }
 }
 
-.camp-upgrade {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px 13px;
-  padding: 11px;
-  border: 1px solid #a88c5b;
-  border-radius: 4px;
-  background: #221f17;
-}
-.camp-upgrade img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border: 1px solid #796447;
-  border-radius: 2px;
-  object-fit: cover;
-}
-.camp-upgrade h3 { margin: 0; font-size: var(--type-label); font-weight: 400; line-height: 1.2; }
-.camp-upgrade p { margin-top: 4px; color: var(--soft); font-size: var(--type-small); font-variant-numeric: tabular-nums; }
-.camp-upgrade .upgrade-status { color: var(--gold-bright); font-weight: 700; }
-.camp-upgrade.installed { border-color: #829372; background: #20261b; }
-.camp-upgrade.installed .upgrade-status { color: var(--green); }
-.camp-upgrade .action { grid-column: 1 / -1; }
-.camp-upgrade ~ :is(.status-list, .actions):not(:empty) { margin-top: 14px; }
-.village-quest {
-  padding: 12px 13px;
-  border: 1px solid #695239;
-  border-radius: 4px;
-  background: linear-gradient(140deg, #33281b, #231e17);
-  color: var(--soft);
-  font-size: var(--type-small);
-}
-.village-quest h4 { margin: 0 0 5px; color: var(--text); font-size: var(--type-label); font-weight: 400; line-height: 1.2; }
-.village-quest p + p { margin-top: 5px; }
-.village-quest .quest-status.completed { color: var(--green); }
 .next-routes { display: grid; gap: 6px; margin: 3px 0 13px; }
 .next-routes h3 { margin: 0; color: var(--soft); font-size: var(--type-small); font-weight: 700; }
 .next-routes .action { padding-block: 5px; }
-.camp-footer { margin-top: auto; }
-.camp-upgrade ~ .camp-footer { padding-top: 18px; }
-.camp-footer > .action { margin-top: 10px; }
-
 .status-list {
   margin: 0 0 15px;
   padding: 0;
@@ -1307,13 +967,11 @@ h1, h2, p { margin: 0; }
   .stat-value { justify-content: center; }
   .scene-tag { left: 15px; top: 15px; }
   .scene-tag-detail { display: none; }
-  .camp-spot { min-height: 38px; padding-inline: 7px; }
-  .village-region-label { top: min(var(--spot-y), calc(100% - 26px)); min-height: 36px; }
   .hero-panel { padding: 10px 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .action, .camp-hotspot::before, .village-spot-highlight { transition: none; }
+  .action { transition: none; }
 }
 
 /* Shared surfaces and highlight states. */
@@ -1353,14 +1011,12 @@ h1, h2, p { margin: 0; }
 }
 .details-body { scrollbar-color: var(--edge) var(--panel); scrollbar-width: thin; }
 
-.objective, .action-result, .quest-select, .quest-list .done, .world-summary,
-.camp-upgrade, .village-quest, .expedition-notice {
+.objective, .action-result, .quest-select, .quest-list .done, .world-summary, .expedition-notice {
   border-color: var(--line);
   border-radius: var(--radius);
   background: var(--surface-raised);
 }
 .objective { line-height: 1.35; }
-.camp-upgrade.installed { border-color: #829372; }
 .expedition-notice[data-stage="noticed"] { border-color: #a67761; background: #36261f; }
 .quest-tabs {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1390,7 +1046,7 @@ h1, h2, p { margin: 0; }
 .quest-select:hover, .quest-select[aria-pressed="true"] { border-color: #bd905d; }
 .quest-pin-icon { color: #c89872; }
 
-:is(.action, .icon-button, .camp-spot, .regional-world-map-label) {
+:is(.action, .icon-button, .regional-world-map-label) {
   border-color: var(--edge);
   border-radius: var(--radius);
   background: var(--surface-raised);
@@ -1398,15 +1054,12 @@ h1, h2, p { margin: 0; }
 }
 .action-arrow { color: var(--gold-bright); }
 .regional-world-map-label { border: 1px solid var(--edge); }
-:is(.action.primary, .action[data-next-step], .action[aria-pressed="true"]):enabled,
-.camp-spot[aria-pressed="true"],
-.village-region-exit:is(:hover, :focus-visible) .village-region-label {
+:is(.action.primary, .action[data-next-step], .action[aria-pressed="true"]):enabled {
   border-color: #c99562;
   background: var(--surface-active);
   color: #ffedcd;
 }
-.camp-hotspot:hover .camp-spot,
-:is(.action, .icon-button, .camp-spot):enabled:hover {
+:is(.action, .icon-button):enabled:hover {
   border-color: var(--gold);
   background: var(--surface-hover);
   color: #fff0d5;
@@ -1418,19 +1071,19 @@ h1, h2, p { margin: 0; }
   border-color: transparent;
   background: transparent;
 }
-:is(.action.primary:enabled, .village-plaque-label)::before,
-:is(.action.primary:enabled, .village-plaque-label)::after {
+.action.primary:enabled::before,
+.action.primary:enabled::after {
   position: absolute;
   pointer-events: none;
   content: "";
 }
-:is(.nav-tab[aria-pressed="true"], .action.primary:enabled, .village-plaque-label)::before,
-:is(.nav-tab[aria-pressed="true"], .action.primary:enabled, .village-plaque-label)::after {
+:is(.nav-tab[aria-pressed="true"], .action.primary:enabled)::before,
+:is(.nav-tab[aria-pressed="true"], .action.primary:enabled)::after {
   clip-path: polygon(var(--button-cut) 0, calc(100% - var(--button-cut)) 0, 100% var(--button-cut),
     100% calc(100% - var(--button-cut)), calc(100% - var(--button-cut)) 100%, var(--button-cut) 100%,
     0 calc(100% - var(--button-cut)), 0 var(--button-cut));
 }
-.action.primary:enabled::before, .village-plaque-label::before {
+.action.primary:enabled::before {
   inset: -1px;
   z-index: -2;
   background: var(--brass-edge);
@@ -1443,20 +1096,6 @@ h1, h2, p { margin: 0; }
   box-shadow: inset 0 0 0 1px #28180b, inset 0 0 0 2px #d09b5873;
 }
 .action.primary:enabled:hover::after { background: #674624; }
-.village-spots :is(.camp-hotspot .camp-spot, .village-region-exit .village-region-label) {
-  isolation: isolate;
-  border-color: transparent;
-  background: transparent;
-  color: #fff0d8;
-  text-shadow: 0 2px 3px #0b0703;
-  box-shadow: none;
-}
-.village-plaque-label::after { inset: 1px; z-index: -1; }
-.village-spots .camp-spot:is(:focus-visible, [aria-pressed="true"], [data-next-step]) .village-plaque-label::after,
-.village-spots :is(.camp-hotspot, .village-region-exit):hover .village-plaque-label::after,
-.village-region-exit:focus-visible .village-plaque-label::after {
-  filter: brightness(1.2);
-}
 .action.primary:enabled small,
 .action[data-next-step]:enabled small:has(.resource-cost) {
   background: #21140db0;
