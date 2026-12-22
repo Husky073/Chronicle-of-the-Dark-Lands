@@ -118,6 +118,7 @@ function gamePage(source, build, mode) {
 
 function publicFile(file) {
   if (["styles.css", "progress.js", "game.js"].includes(file)) return true;
+  if (/^src\/(?:[a-z\d_-]+\/)*[a-z\d][a-z\d._-]*\.(?:js|css)$/i.test(file)) return true;
   return /^assets\/(?:[a-z\d_-]+\/)*[a-z\d][a-z\d._-]*\.(?:png|jpe?g|webp|gif|avif|svg)$/i.test(file);
 }
 

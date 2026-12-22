@@ -1,3 +1,5 @@
+@import url("src/map/map.css");
+
 :root {
   color-scheme: dark;
   --base: #100d0a;
@@ -319,17 +321,11 @@ h1, h2, p { margin: 0; }
 }
 .scene-content[inert] { display: none; }
 
-.map-art, .scene-content::before, .scene-content::after {
+.scene-content::before, .scene-content::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.map-art {
-  z-index: -2;
-  background-position: center;
-  background-size: cover;
-}
-
 .scene-content::before {
   z-index: -1;
   background:
@@ -347,25 +343,8 @@ h1, h2, p { margin: 0; }
   content: "";
 }
 
-.scene[data-scene="prologue"] .map-art,
-.scene[data-scene="region"] .map-art,
-.scene[data-scene="combat"] .map-art { background-image: url("assets/frontier.jpg"); }
-
-.scene[data-region="quarry"]:is([data-scene="region"], [data-scene="combat"]) .map-art {
-  background-position: 50% 33%;
-  filter: saturate(.47) sepia(.13) contrast(1.08);
-}
-
-.scene[data-scene="location-map"] { --art-ratio: 4 / 3; }
-.scene[data-scene="world-map"] { --art-ratio: 3 / 2; }
-.scene[data-scene="location-map"] .map-art { background-image: url("assets/world-atlas.png"); }
-.scene[data-scene="world-map"] .map-art { background-image: url("assets/continental-map.png"); }
-.scene:is([data-scene="world-map"], [data-scene="location-map"]) .scene-content::before {
-  background: radial-gradient(ellipse at 50% 52%, transparent 54%, #0c0e0ab3);
-}
 .scene[data-scene="camp"] .scene-content { --map-ratio: 4 / 3; }
 
-.scene:is([data-scene="camp"], [data-scene="settlement"]) .map-art,
 .scene:is([data-scene="camp"], [data-scene="settlement"]) .scene-content::before { display: none; }
 .scene[data-scene="settlement"] { overflow: hidden; }
 .scene[data-scene="settlement"]::before {
@@ -667,423 +646,7 @@ h1, h2, p { margin: 0; }
   pointer-events: none;
 }
 
-.scene-tag:empty, .legend:empty { display: none; }
-
-.scene-compass {
-  position: absolute;
-  top: 18px;
-  right: 22px;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  color: var(--gold-bright);
-  font-size: var(--type-caption); line-height: 1;
-  text-shadow: 0 1px 4px #000;
-  pointer-events: none;
-}
-
-.scene-compass span + span {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1px solid #d8be837e;
-  border-radius: 50%;
-  background: #171e17d9;
-}
-
-.scene-compass span + span::before {
-  width: 9px;
-  height: 17px;
-  background: linear-gradient(var(--gold-bright) 50%, #b0ab8d 50%);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  content: "";
-}
-
-.scene[data-scene="camp"] .scene-compass,
-.scene[data-scene="settlement"] .scene-compass,
-.scene[data-scene="combat"] .scene-compass,
-.scene[data-scene="location-map"] .scene-compass { display: none; }
-
-.regional-world-map {
-  position: absolute;
-  z-index: 5;
-  top: 18px;
-  right: 17px;
-  display: grid;
-  min-width: 88px;
-  justify-items: center;
-  padding: 4px 0 0;
-  border: 0;
-  background: none;
-  color: #f5e6c8;
-  font-size: var(--type-small); line-height: 1.15;
-  text-shadow: 0 1px 3px #080a06, 0 1px 5px #100b05;
-  white-space: nowrap;
-}
-.regional-world-map-label { min-height: 26px; margin-top: -3px; padding: 7px 11px 5px; }
-.wind-rose {
-  position: relative;
-  width: 31px;
-  height: 31px;
-  filter: drop-shadow(0 1px 2px #2a1c12);
-  transition: filter .24s ease;
-}
-.wind-rose::before {
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(
-    50% 0%, 57% 36%, 76% 24%, 64% 43%, 100% 50%, 64% 57%, 76% 76%, 57% 64%,
-    50% 100%, 43% 64%, 24% 76%, 36% 57%, 0 50%, 36% 43%, 24% 24%, 43% 36%
-  );
-  background: conic-gradient(#fff0c6 0 44deg, #8f6940 44deg 90deg, #f3d4a0 90deg 135deg, #a57a4b 135deg 180deg,
-    #d9ae75 180deg 224deg, #795233 224deg 270deg, #f8d39a 270deg 314deg, #b98e52 314deg 360deg);
-  content: "";
-}
-.wind-rose::after {
-  position: absolute;
-  inset: 41%;
-  border: 1px solid #f4d196;
-  border-radius: 50%;
-  background: #674a2c;
-  content: "";
-}
-.regional-world-map:is(:hover, :focus-visible) .wind-rose {
-  filter: drop-shadow(.65px 0 #ffcf78) drop-shadow(-.65px 0 #ffcf78)
-    drop-shadow(0 .65px #f5c47a) drop-shadow(0 -.65px #f5c47a)
-    drop-shadow(0 0 1.4px #e6a6507d);
-}
-
-.map-plot {
-  position: relative;
-  min-height: 0;
-  flex: 1 1 auto;
-  margin: 50px 10px 0;
-}
-.scene:is([data-scene="world-map"], [data-scene="location-map"]) .map-plot { margin: 0; }
-.routes, .pins { position: absolute; inset: 0; width: 100%; height: 100%; }
-.routes { pointer-events: none; }
-
-.pin {
-  --pin-color: #e4dac0;
-  position: absolute;
-  z-index: 2;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  place-items: center;
-  transform: translate(-50%, -50%);
-  border: 1px solid #9d9a7eba;
-  border-radius: 50%;
-  background: #18221bed;
-  color: var(--pin-color);
-  box-shadow: 0 2px 12px #050a07c9, inset 0 0 0 3px #b7b08a0f;
-  transition: border-color .16s, background .16s, box-shadow .16s;
-}
-
-.pin-symbol { font: 22px/1 var(--font-ui); }
-.pin.available { border-color: #d8ca9b; }
-.pin.available .pin-symbol { color: var(--gold-bright); }
-.pin.resolved { --pin-color: var(--green); }
-
-.pin.current {
-  z-index: 3;
-  border-color: #efcf8d;
-  background: #443621;
-}
-.pin.current .pin-symbol {
-  width: 12px;
-  height: 12px;
-  border: 2px solid #fff0c3;
-  border-radius: 50%;
-  background: #f6c875;
-  box-shadow: 0 0 0 4px #efc07130, 0 0 14px #ffbc61;
-}
-
-.pin:hover, .pin:focus-visible, .pin[aria-pressed="true"] {
-  z-index: 4;
-  border-color: #ffe1a5;
-  background: #413723;
-}
-.pin[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px #162017df, 0 0 0 4px #ebc884, 0 4px 20px #000c;
-}
-
-.pin-name {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  width: max-content;
-  max-width: 142px;
-  padding: 3px 7px;
-  transform: translateX(-50%);
-  border: 1px solid #d0c2972f;
-  border-radius: 3px;
-  background: #121a14f2;
-  color: #f0e9d4;
-  font-size: var(--type-small);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.pin.current .pin-name { background: #443621; color: #ffebbc; }
-.pin[aria-pressed="true"] .pin-name { border-color: #d0ac66; color: #ffebbc; }
-.pin-event {
-  display: block;
-  margin-top: 2px;
-  color: var(--pin-event-color, #bfc3b4);
-  font-size: var(--type-caption);
-  font-weight: 500;
-}
-.pin[data-event="metal"] {
-  --pin-event-color: #c3d4c7;
-  background: #25352e;
-}
-.pin[data-event="enemy"] {
-  --pin-event-color: #efbea6;
-  border-color: #ab8069;
-  background: #392921;
-}
-.pin[data-event="empty"] { background: #273028; }
-.pin[data-event="cache"] {
-  --pin-event-color: #e9ce9a;
-  border-color: #ab915c;
-  background: #3a3322;
-}
-.pin:is([data-event="rope"], [data-event="crate"], [data-event="amulet"]) {
-  --pin-event-color: #f0ca8b;
-  border-color: #bc945b;
-  background: #423422;
-}
-.pin.current[data-event] { border-color: #efcf8d; }
-.pin:is([data-value="shaft"], [data-value="warehouse"]) .pin-name {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-.world-pin {
-  position: absolute;
-  /* Map the illustrated positions onto the visible crop of the shared map frame. */
-  left: clamp(17.5%, calc(50% + (var(--map-x) - 50%) * (var(--art-ratio)) / (var(--map-ratio))), 82.5%);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 5px 13px;
-  transform: translate(-50%, -50%);
-  border: 1px solid #be9e6b;
-  border-radius: 9px 3px;
-  background: linear-gradient(180deg, #312b21f7, #151811fa);
-  color: #f8ead3;
-  font-size: var(--type-label); line-height: 1.2;
-  white-space: nowrap;
-  box-shadow: 0 2px 12px #0c0d09d9, inset 0 0 0 2px #c9a16029;
-}
-.world-pin:hover, .world-pin[aria-pressed="true"] {
-  z-index: 2;
-  border-color: #ffcb6c;
-  background: linear-gradient(180deg, #584126, #2a2117);
-  box-shadow: 0 0 17px #ffa62777, inset 0 0 0 1px #ffd3838c;
-}
-.world-pin small { display: block; margin-top: 4px; color: #f2af94; font-size: var(--type-caption); line-height: 1.15; }
-.world-pin.world-camp { font-size: var(--type-base); }
-.world-pin.settlement-pin {
-  max-width: min(32%, 224px);
-  gap: 6px;
-  min-height: 36px;
-  padding: 5px 9px;
-  font-size: var(--type-small);
-  white-space: normal;
-  text-align: left;
-}
-.world-pin.settlement-pin > span:last-child { text-wrap: balance; }
-.world-pin.world-region-open,
-.world-pin.world-region-open:hover {
-  z-index: 2;
-  border-color: #ffc466;
-  background: linear-gradient(180deg, #47321c, #20190f);
-  color: #fff0d1;
-  box-shadow: 0 0 17px #ffa62780, inset 0 0 0 1px #ffd38391;
-}
-.world-pin.world-region-locked {
-  gap: 6px;
-  max-width: min(35%, 191px);
-  min-height: 32px;
-  padding: 5px 8px;
-  border-color: #a19a8a65;
-  background: #222321ec;
-  color: #c2bfb4;
-  font-size: var(--type-small);
-  white-space: normal;
-  box-shadow: 0 2px 7px #0e0e0db3;
-}
-.atlas-lock {
-  position: relative;
-  flex: none;
-  width: .65em;
-  height: .51em;
-  margin-top: .29em;
-  border-radius: 1px;
-  background: #aaa597;
-}
-.atlas-lock::before {
-  position: absolute;
-  bottom: 100%;
-  left: 19%;
-  width: 62%;
-  height: .31em;
-  border: 1px solid #aaa597;
-  border-bottom: 0;
-  border-radius: 50% 50% 0 0;
-  content: "";
-}
-.atlas-lock::after {
-  position: absolute;
-  inset: 32% 43% 20%;
-  border-radius: 50%;
-  background: #363632;
-  content: "";
-}
-.atlas-icon { width: 1.15em; height: .95em; flex: none; background: #e8c590; }
-.atlas-icon.forest { clip-path: polygon(49% 1%, 72% 39%, 65% 39%, 84% 67%, 75% 67%, 96% 88%, 57% 88%, 57% 100%, 42% 100%, 42% 88%, 3% 88%, 24% 67%, 16% 67%, 35% 39%, 27% 39%); }
-.atlas-icon.quarry { clip-path: polygon(1% 86%, 41% 13%, 62% 55%, 76% 29%, 99% 86%, 82% 86%, 73% 63%, 62% 80%, 40% 42%, 17% 86%); }
-.atlas-icon.camp { clip-path: polygon(1% 90%, 50% 7%, 99% 90%, 67% 90%, 52% 51%, 35% 90%); }
-.atlas-icon.tower { clip-path: polygon(13% 0, 31% 0, 31% 20%, 43% 20%, 43% 0, 57% 0, 57% 20%, 69% 20%, 69% 0,
-  87% 0, 87% 39%, 78% 47%, 88% 100%, 59% 100%, 59% 70%, 41% 70%, 41% 100%, 12% 100%, 22% 47%, 13% 39%); }
-
-.map-symbol {
-  display: inline-grid;
-  flex: none;
-  width: var(--map-symbol-size, 20px);
-  aspect-ratio: 1;
-  place-items: center;
-  color: var(--gold-bright);
-  font-style: normal;
-  line-height: 1;
-}
-.map-symbol img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.map-symbol-unknown::before {
-  width: 8px;
-  height: 8px;
-  border: 1px solid #b5ad8b;
-  border-radius: 50%;
-  content: "";
-}
-.map-symbol-empty::before {
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: #cbd0c2;
-  content: "";
-}
-.map-symbol-enemy { color: #e9bf9e; font: 23px/1 "Segoe UI Symbol", serif; }
-.map-symbol-rope::before {
-  width: 18px;
-  height: 13px;
-  border: 3px double currentColor;
-  border-radius: 50%;
-  transform: rotate(-24deg);
-  content: "";
-}
-.map-symbol-crate::before {
-  width: 17px;
-  height: 15px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  background:
-    linear-gradient(36deg, transparent 45%, currentColor 47% 53%, transparent 55%),
-    linear-gradient(-36deg, transparent 45%, currentColor 47% 53%, transparent 55%),
-    #62462c;
-  content: "";
-}
-
-.resource-cost {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  --map-symbol-size: 13px;
-  white-space: nowrap;
-}
-
-.route-cost {
-  position: absolute;
-  z-index: 1;
-  display: grid;
-  min-width: 21px;
-  min-height: 21px;
-  padding: 2px 4px;
-  place-items: center;
-  transform: translate(-50%, -50%);
-  border: 1px solid #847b5e;
-  border-radius: 4px;
-  background: #172019;
-  color: #ede0bd;
-  font-size: var(--type-caption); line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.route-cost:is(.descent, .bridge, .rubble) { border-color: #819575; color: #d1e4c5; }
-.route-cost.blocked { border-color: #9e9b83; border-style: dashed; color: #d1ccc0; }
-.route-cost.watched { border-color: #c18572; color: var(--danger); }
-.route-cost.selected { border-color: #fff0bf; background: var(--gold); color: #251d10; }
-.route-cost.watched.selected { border-color: #f1beaa; background: #e1a691; color: #2e1c15; }
-
-.route-patrol, .route-guards {
-  position: absolute;
-  z-index: 2;
-  transform: translate(-50%, calc(-100% - 14px));
-  padding: 4px 7px;
-  border: 1px solid #c18572;
-  border-radius: 4px;
-  background: #281e19;
-  color: var(--danger);
-  font-size: var(--type-caption); line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.route-guards {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  z-index: 3;
-  border-color: #9a805b;
-  background: #2c2418;
-  color: #f1d6a3;
-}
-.route-guards[data-stage="noticed"] {
-  border-color: #b48168;
-  background: #39271e;
-  color: #efc5ad;
-}
-.route-guards.at-point { transform: translate(-50%, calc(-100% - 28px)); }
-.route-guards .map-symbol { --map-symbol-size: 14px; color: inherit; }
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 19px;
-  margin: 0 9px 9px;
-  padding: 10px 12px;
-  border-top: 1px solid #bfaf7d4f;
-  background: #101811eb;
-  color: #ede6d4;
-  font-size: var(--type-small);
-}
-
-.legend span { display: inline-flex; align-items: center; gap: 7px; }
-.legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
-.legend-route { width: 13px; border-top: 2px solid #d2bf92; }
-.legend-cost { color: var(--gold); }
-.legend .resource-cost {
-  gap: 3px;
-  padding-inline: 3px;
-  border: 1px solid #847b5e80;
-  border-radius: 3px;
-  background: #172019;
-}
-.legend .map-symbol-enemy { font-size: 19px; }
+.scene-tag:empty { display: none; }
 
 .details, .journal {
   min-width: 0;
@@ -1119,15 +682,6 @@ h1, h2, p { margin: 0; }
   line-height: 1.45;
 }
 
-.region-preview {
-  height: clamp(95px, 13vw, 162px);
-  flex: 0 0 auto;
-  margin-bottom: 14px;
-  border: 1px solid #876b46;
-  border-radius: 3px;
-  background: url("assets/world-atlas.png") 18% 45% / 220% auto;
-}
-.region-preview[data-region="quarry"] { background-position: 100% 51%; }
 .settlement-preview { background: var(--settlement-art) center / cover; }
 .scene[data-settlement="city"], .settlement-preview[data-region="city"] {
   --settlement-art: url("assets/settlements/city.jpg");
@@ -1141,23 +695,6 @@ h1, h2, p { margin: 0; }
 .scene[data-settlement="forest-hut"], .settlement-preview[data-region="forest-hut"] {
   --settlement-art: url("assets/settlements/forest-hut.jpg");
 }
-.world-summary {
-  overflow: hidden;
-  padding: 10px;
-  border: 1px solid #8e7048;
-  border-radius: 4px;
-  background: #211d17;
-}
-.world-region-preview {
-  aspect-ratio: 3 / 2;
-  margin-bottom: 10px;
-  border: 1px solid #655139;
-  border-radius: 2px;
-  background: url("assets/world-atlas.png") center / cover;
-}
-.world-summary h3 { margin: 0; font-size: var(--type-title); font-weight: 400; line-height: 1.18; }
-.world-summary .description { margin-block: 7px 12px; }
-
 .hero-panel {
   position: relative;
   display: flex;
@@ -1812,14 +1349,6 @@ h1, h2, p { margin: 0; }
   .fullscreen-button { display: none; }
 }
 
-@media (max-width: 600px) {
-  .world-pin.settlement-pin {
-    max-width: 35%;
-    min-height: 34px;
-    gap: 4px;
-    padding-inline: 6px;
-  }
-}
 @media (max-width: 470px) {
   .playfield { --map-ratio: 1 / 1; }
   .nav-tab { flex-direction: column; gap: 1px; font-size: var(--type-caption); }
@@ -1831,31 +1360,15 @@ h1, h2, p { margin: 0; }
   .stat-value { justify-content: center; }
   .scene-tag { left: 15px; top: 15px; }
   .scene-tag-detail { display: none; }
-  .scene-compass { right: 16px; top: 14px; }
-  .regional-world-map { top: 14px; right: 13px; min-width: 76px; font-size: var(--type-small); }
-  .wind-rose { width: 27px; height: 27px; }
   .camp-spot { min-height: 38px; padding-inline: 7px; }
   .village-region-label { top: min(var(--spot-y), calc(100% - 26px)); min-height: 36px; }
-  .map-plot { margin-inline: 6px; }
-  .pin { width: 38px; height: 38px; }
-  .pin-symbol { font-size: 19px; }
-  .pin-name { max-width: 80px; padding: 2px 4px; font-size: var(--type-caption); }
-  .pin-event { font-size: var(--type-caption); }
-  .route-guards { padding: 3px; }
-  .route-guards:not(.at-point) { transform: translate(-50%, calc(-100% - 20px)); }
-  .route-guards-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .pin[data-value="warehouse"] .pin-name { right: -8px; left: auto; transform: none; }
-  .world-pin { max-width: 35%; min-height: 39px; gap: 4px; padding: 4px 7px; font-size: var(--type-small); white-space: normal; }
-  .world-pin.world-region-locked { min-height: 27px; gap: 4px; padding: 3px 4px; font-size: var(--type-caption); }
-  .route-cost { min-width: 17px; min-height: 17px; font-size: var(--type-caption); }
-  .legend { gap: 5px 13px; padding: 7px; font-size: var(--type-caption); }
   .encounter { gap: 5px; padding: 12px; }
   .enemy-glyph { width: 36px; height: 36px; font-size: 21px; }
   .hero-panel { padding: 10px 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin, .action, .camp-hotspot::before, .village-spot-highlight, .wind-rose { transition: none; }
+  .action, .camp-hotspot::before, .village-spot-highlight { transition: none; }
 }
 
 .game-shell:has(.quarry-combat:not([hidden])) {

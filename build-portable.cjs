@@ -81,7 +81,9 @@ async function buildPortable(publish) {
     const sourceArchive = path.join(temporary, "source.tar");
     const zip = path.join(temporary, outputName);
     await mkdir(runtime, { recursive: true });
-    await run("git", ["archive", "--format=tar", "-o", sourceArchive, build.revision, ...GAME_FILES], { cwd: WORKSPACE });
+    const { stdout: sourceDirectory } = await run("git", ["ls-tree", "--name-only", build.revision, "--", "src"], { cwd: WORKSPACE });
+    const gameFiles = sourceDirectory.trim() ? [...GAME_FILES, "src"] : GAME_FILES;
+    await run("git", ["archive", "--format=tar", "-o", sourceArchive, build.revision, ...gameFiles], { cwd: WORKSPACE });
     await run("tar.exe", ["-xf", sourceArchive, "-C", game]);
     await run(compiler, [
       "/nologo", "/target:exe", "/platform:x64", "/optimize+", "/codepage:65001",
