@@ -15,6 +15,18 @@
   const { isRegionalDestination, SETTLEMENTS } = require("../settlements/model.js");
   const { EQUIPMENT } = require("../settlements/services.js");
 
+  const PROGRESS_FLAGS = [
+    "recovered", "carriedRope", "storedRope", "hookCrafted", "oilUsed", "bridgeRestored", "crateDelivered"
+  ];
+
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function hasId(records, id) {
+    return typeof id === "string" && Object.hasOwn(records, id);
+  }
+
   function snapshotGame(source) {
     return {
       ...source,
@@ -30,16 +42,19 @@
   }
 
   function restoreGame(snapshot) {
-    if (!snapshot || !Object.hasOwn(regions, snapshot.region)) return null;
+    if (!isRecord(snapshot) || !hasId(regions, snapshot.region)) return null;
+    if (PROGRESS_FLAGS.some(key => Object.hasOwn(snapshot, key) && typeof snapshot[key] !== "boolean")) return null;
+    if (["point", "selected", "previousPoint"].some(key => snapshot[key] != null && typeof snapshot[key] !== "string")) return null;
 
     const view = snapshot.view === "world" ? "location-map" : snapshot.view;
     const map = view === "region" ? regions[snapshot.region] : view === "prologue" ? prologue : null;
     if (map) {
-      if (!Object.hasOwn(map.points, snapshot.point) || !Object.hasOwn(map.points, snapshot.selected)) return null;
+      if (!hasId(map.points, snapshot.point) || !hasId(map.points, snapshot.selected) ||
+          (snapshot.previousPoint != null && !hasId(map.points, snapshot.previousPoint))) return null;
     } else if (view === "location-map") {
-      if (!isRegionalDestination(snapshot.selected)) return null;
+      if (typeof snapshot.selected !== "string" || !isRegionalDestination(snapshot.selected)) return null;
     } else if (view === "settlement") {
-      if (!Object.hasOwn(SETTLEMENTS, snapshot.selected)) return null;
+      if (!hasId(SETTLEMENTS, snapshot.selected)) return null;
     } else if (view !== "camp") {
       return null;
     }
@@ -51,11 +66,11 @@
     if (Object.hasOwn(snapshot, "stamina") &&
         (!Number.isInteger(snapshot.stamina) || snapshot.stamina < 0 || snapshot.stamina > MAX_STAMINA)) return null;
     if (!Array.isArray(snapshot.resolved)) return null;
-    if (snapshot.equipment != null && !Object.hasOwn(EQUIPMENT, snapshot.equipment)) return null;
+    if (snapshot.equipment != null && !hasId(EQUIPMENT, snapshot.equipment)) return null;
     if (snapshot.amulet != null && !["carried", "stored", "equipped"].includes(snapshot.amulet)) return null;
     if (snapshot.amulet === "carried" && map !== regions.quarry) return null;
     if (snapshot.crateLocation != null && (map !== regions.forest ||
-        (snapshot.crateLocation !== "carried" && !Object.hasOwn(map.points, snapshot.crateLocation)))) return null;
+        (snapshot.crateLocation !== "carried" && !hasId(map.points, snapshot.crateLocation)))) return null;
 
     const game = createGameState();
     for (const key of Object.keys(game)) {
@@ -66,7 +81,7 @@
     game.resolved = new Set(snapshot.resolved.filter(point => typeof point === "string"));
     const hasVisitedPoints = Array.isArray(snapshot.explored);
     const explored = hasVisitedPoints ? snapshot.explored : snapshot.resolved;
-    game.explored = new Set(map ? explored.filter(point => typeof point === "string" && Object.hasOwn(map.points, point)) : []);
+    game.explored = new Set(map ? explored.filter(point => hasId(map.points, point)) : []);
     if (!hasVisitedPoints && map && !game.battle) game.selected = game.point;
     const savedResult = snapshot.lastResult ?? (Array.isArray(snapshot.journal) ? snapshot.journal[0] : "");
     game.lastResult = typeof savedResult === "string" ? savedResult : "";
@@ -76,10 +91,11 @@
         if (game.crateLocation === "warehouse" && !crateQuestActive(game)) game.crateLocation = null;
         game.expedition = createExpedition(game, true);
       } else {
+        if (!isRecord(game.expedition)) return null;
         const { events, visited, seenEvent, returnChecked, guards, acknowledgedGuards, acknowledgedCache } = game.expedition;
-        if (!events || typeof events !== "object" || Array.isArray(events) ||
-            !Object.entries(events).every(([point, id]) => Object.hasOwn(map.points, point) && Object.hasOwn(EXPEDITION_EVENTS, id)) ||
-            !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => Object.hasOwn(map.points, point)) ||
+        if (!isRecord(events) ||
+            !Object.entries(events).every(([point, id]) => hasId(map.points, point) && hasId(EXPEDITION_EVENTS, id)) ||
+            !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => hasId(map.points, point)) ||
             typeof seenEvent !== "boolean" || typeof returnChecked !== "boolean" ||
             ![null, "approaching", "noticed"].includes(guards) || (guards && (!returnChecked || game.battle))) return null;
         game.expedition = {
@@ -93,10 +109,13 @@
     }
     if (game.battle == null) return game;
 
+    if (game.view !== "region" || !isRecord(game.battle)) return null;
     const { health, intent, crossing, from, roadGuards, swordStrikes = 0 } = game.battle;
-    if (game.view !== "region" || !Object.hasOwn(ENEMY_INTENTS, intent) ||
+    if (!hasId(ENEMY_INTENTS, intent) ||
         !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH ||
-        !Number.isSafeInteger(swordStrikes) || swordStrikes < 0) return null;
+        !Number.isSafeInteger(swordStrikes) || swordStrikes < 0 ||
+        (roadGuards != null && typeof roadGuards !== "boolean") ||
+        (crossing != null && typeof crossing !== "string")) return null;
     let battle;
     if (roadGuards === true) {
       if (crossing || !game.expedition.returnChecked) return null;
@@ -107,7 +126,7 @@
       battle = { name: BRIDGE_PATROL_NAME, health, intent, crossing, swordStrikes };
     } else {
       const enemy = eventAt(game, game.point)?.enemy;
-      if (!enemy || !Object.hasOwn(map.points, from)) return null;
+      if (!enemy || !hasId(map.points, from)) return null;
       battle = { name: enemy, health, intent, from, swordStrikes };
     }
     setBattleState(game, battle, snapshot.battle);
@@ -115,16 +134,30 @@
   }
 
   function restoreSaveSlot(serialized) {
-    const save = JSON.parse(serialized);
+    const unreadable = { slot: null, recovery: "save-unreadable" };
+    let save;
+    try {
+      save = JSON.parse(serialized);
+    } catch {
+      return unreadable;
+    }
+    if (!isRecord(save)) return unreadable;
+
     const game = restoreGame(save.current);
-    if (!game) throw new Error("Invalid save");
-    const checkpoint = restoreGame(save.checkpoint?.game);
+    const checkpointGame = isRecord(save.checkpoint) ? restoreGame(save.checkpoint.game) : null;
+    if (!game && !checkpointGame) return unreadable;
+
+    const checkpoint = checkpointGame && {
+      label: typeof save.checkpoint.label === "string" ? save.checkpoint.label : "Последняя точка",
+      game: snapshotGame(checkpointGame)
+    };
+    let recovery = null;
+    if (!game) recovery = "checkpoint-recovered";
+    else if (save.checkpoint != null && !checkpoint) recovery = "checkpoint-unreadable";
+
     return {
-      current: snapshotGame(game),
-      checkpoint: checkpoint && {
-        label: typeof save.checkpoint.label === "string" ? save.checkpoint.label : "Последняя точка",
-        game: snapshotGame(checkpoint)
-      }
+      slot: { current: game ? snapshotGame(game) : checkpoint.game, checkpoint },
+      recovery
     };
   }
 

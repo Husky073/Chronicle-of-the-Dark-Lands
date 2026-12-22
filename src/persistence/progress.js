@@ -10,60 +10,67 @@
   } = require("./checkpoints.js");
   const { restoreSaveSlot, snapshotGame, restoreGame } = require("./save.js");
 
+  function newSlot() {
+    return { current: snapshotGame(createGameState()), checkpoint: null };
+  }
+
   function createProgressSession(storage) {
     let mode = "player";
-    let warning = null;
 
     function readSlot(key) {
+      const record = { slot: null, recovery: null, storageWarning: null, backup: null };
       let raw;
       try {
         raw = storage.readSlot(key);
       } catch {
-        warning = "storage-blocked";
-        return null;
+        record.storageWarning = "storage-blocked";
+        return record;
       }
-      if (!raw) return null;
+      if (raw === null) return record;
 
-      try {
-        return restoreSaveSlot(raw);
-      } catch {
-        warning = "save-unreadable";
-        return null;
-      }
+      const { slot, recovery } = restoreSaveSlot(raw);
+      record.slot = slot ?? newSlot();
+      record.recovery = recovery;
+      if (recovery) record.backup = raw;
+      return record;
     }
 
-    const slots = {
-      player: readSlot("player") ?? { current: snapshotGame(createGameState()), checkpoint: null },
-      developer: readSlot("developer")
-    };
+    const records = { player: readSlot("player"), developer: readSlot("developer") };
+    records.player.slot ??= newSlot();
     try {
       const savedMode = storage.readMode();
-      if (Object.hasOwn(slots, savedMode) && slots[savedMode]) mode = savedMode;
+      if (Object.hasOwn(records, savedMode) && records[savedMode].slot) mode = savedMode;
     } catch {
-      warning = "storage-blocked";
+      records.player.storageWarning = "storage-blocked";
     }
 
     function save(game, captureCamp = false) {
-      const slot = slots[mode];
+      const active = records[mode];
+      const { slot, backup } = active;
       const current = snapshotGame(game);
       slot.current = current;
       if (captureCamp && current.view === "camp") slot.checkpoint = campCheckpoint(current);
 
       try {
-        warning = storage.writeSlot(mode, JSON.stringify(slot)) ? null : "save-conflict";
+        if (storage.writeSlot(mode, JSON.stringify(slot), { backup })) {
+          active.backup = null;
+          active.storageWarning = null;
+        } else {
+          active.storageWarning = "save-conflict";
+        }
       } catch {
-        warning = "save-unavailable";
+        active.storageWarning = "save-unavailable";
       }
     }
 
     function restoreRun() {
-      return restoreGame(slots[mode].current);
+      return restoreGame(records[mode].slot.current);
     }
 
     function switchMode(nextMode, game) {
-      if (nextMode === mode || !Object.hasOwn(slots, nextMode)) return null;
+      if (nextMode === mode || !Object.hasOwn(records, nextMode)) return null;
       save(game);
-      slots[nextMode] ??= { ...slots.player };
+      records[nextMode].slot ??= { ...records.player.slot };
       mode = nextMode;
       const run = restoreRun();
       save(run);
@@ -71,7 +78,7 @@
     }
 
     function loadCheckpoint(key) {
-      const slot = slots[mode];
+      const { slot } = records[mode];
       let game;
       if (key === "latest") {
         if (!slot.checkpoint) return null;
@@ -89,15 +96,17 @@
 
     function restart() {
       const game = createGameState();
-      slots[mode].checkpoint = null;
+      const active = records[mode];
+      active.slot.checkpoint = null;
+      active.recovery = null;
       save(game);
       return game;
     }
 
     return {
       get mode() { return mode; },
-      get warning() { return warning; },
-      get checkpointLabel() { return describeCheckpointLabel(slots[mode].checkpoint); },
+      get warning() { return records[mode].storageWarning ?? records[mode].recovery; },
+      get checkpointLabel() { return describeCheckpointLabel(records[mode].slot.checkpoint); },
       restoreRun,
       save,
       switchMode,
