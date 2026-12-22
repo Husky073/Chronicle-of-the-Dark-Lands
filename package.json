@@ -1,0 +1,11 @@
+{
+  "name": "chronicle-of-the-dark-lands",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "test:e2e": "playwright test --project=chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

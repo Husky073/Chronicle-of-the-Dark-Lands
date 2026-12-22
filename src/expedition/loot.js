@@ -36,12 +36,17 @@
     return loot.join(" и ");
   }
 
-  function collect(game) {
+  function collectActionStatus(game) {
     const event = eventAt(game, game.point);
-    if ((!event?.metal && !event?.rope) || !game.explored.has(game.point) || game.resolved.has(game.point) ||
-        game.battle || guardsBlocking(game)) return false;
     const cost = game.view === "region" ? 1 : 0;
-    if (game.light < cost) return false;
+    const allowed = Boolean(event?.metal || event?.rope) && game.explored.has(game.point) &&
+      !game.resolved.has(game.point) && !game.battle && !guardsBlocking(game) && game.light >= cost;
+    return { allowed, cost, event };
+  }
+
+  function collect(game) {
+    const { allowed, cost, event } = collectActionStatus(game);
+    if (!allowed) return false;
 
     game.light -= cost;
     if (!game.light) {
@@ -93,6 +98,7 @@
     carryingCrate,
     carriedMetal,
     expeditionLoot,
+    collectActionStatus,
     collect,
     takeAmulet,
     takeCrate,

@@ -11,9 +11,10 @@
 
     return {
       readSlot(mode) {
-        const raw = getStorage().getItem(PROGRESS_KEY + "." + mode);
+        return getStorage().getItem(PROGRESS_KEY + "." + mode);
+      },
+      acceptSlot(mode, raw) {
         lastWrittenSave[mode] = raw;
-        return raw;
       },
       readMode() {
         return getStorage().getItem(PROGRESS_KEY + ".mode");

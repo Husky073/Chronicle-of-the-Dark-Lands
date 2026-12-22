@@ -839,6 +839,19 @@ h1, h2, p { margin: 0; }
 .progress-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
 .progress-modes .action { justify-content: center; text-align: center; }
 .progress-modes .action[aria-pressed="true"] { border-color: #c6aa70; background: #393224; color: var(--gold-bright); }
+.save-notice:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px var(--gutter);
+  background: var(--panel);
+  border-top: 1px solid var(--edge);
+  color: var(--danger);
+  font-size: var(--type-small);
+}
+.save-notice p { flex: 1 1 260px; }
+.save-notice .action { width: auto; min-width: 0; }
 .save-status { margin-top: 8px; color: var(--soft); font-size: var(--type-small); }
 .save-status:empty { display: none; }
 .save-status[data-warning="true"] { color: var(--danger); }
