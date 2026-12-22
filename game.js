@@ -1,200 +1,6 @@
 "use strict";
 
 const BASE_LIGHT = 5;
-const MAX_HEALTH = 8;
-const MAX_STAMINA = 6;
-const STRIKE_STAMINA = 1;
-const FLARE_STAMINA = 2;
-const REST_STAMINA = 2;
-const ENEMY_HEALTH = 8;
-const ENEMY_DAMAGE = 4;
-const STRIKE_DAMAGE = 3;
-const FLARE_DAMAGE = 4;
-const GUARD_REDUCTION = 2;
-const ENEMY_INTENTS = {
-  attack: { title: "Готовит удар", detail: `Нанесёт ${ENEMY_DAMAGE} урона` },
-  guard: { title: "Защищается", detail: `Получит на ${GUARD_REDUCTION} урона меньше` }
-};
-const QUARRY_ATTACK_RANGE = 3;
-const QUARRY_ART_WIDTH = 1672;
-const QUARRY_ART_HEIGHT = 941;
-const QUARRY_START = { heroHex: "floor:4,6", enemyHex: "floor:6,4" };
-const QUARRY_LEVEL_NAMES = { floor: "Нижняя площадка", terrace: "Верхняя площадка", ramp: "Пандус" };
-
-// In the approved artwork each column has a different set of horizontal edges.
-// Each edge is [left x, right x, y, optional right y] in source pixels.
-// Rows list the walkable cells. The other edges align adjoining polygons.
-const QUARRY_FLOOR_COLUMNS = [
-  { rows: [2, 3, 4], edges: [[55, 138, 213], [55, 138, 278], [58, 138, 344], [54, 134, 416],
-    [55, 134, 491], [52, 132, 569], [52, 130, 650], [52, 130, 734], [52, 130, 815]] },
-  { rows: [1, 2, 3, 4, 5, 6, 7], edges: [[174, 250, 182], [172, 249, 245], [173, 247, 309],
-    [171, 246, 380], [169, 246, 452], [168, 245, 529], [168, 244, 613], [166, 245, 694], [166, 244, 773], [166, 244, 852]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7], edges: [[284, 356, 213], [282, 355, 278], [282, 353, 344, 347],
-    [279, 351, 416], [279, 350, 491], [277, 349, 569], [277, 349, 653], [277, 350, 733], [277, 351, 814]] },
-  { rows: [0, 1, 2, 5, 6, 7, 8], edges: [[389, 463, 182], [387, 464, 248, 250], [390, 462, 315, 318],
-    [387, 461, 383, 389], [385, 461, 454], [386, 464, 530], [386, 464, 615], [387, 465, 693], [388, 465, 773], [389, 467, 852]] },
-  { rows: [0, 1, 4, 5, 6, 7, 8], edges: [[499, 576, 216, 218], [500, 575, 286], [499, 575, 358],
-    [497, 576, 434], [499, 576, 505], [501, 576, 581], [502, 576, 654], [501, 578, 733], [502, 577, 814], [504, 579, 892]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7, 8], edges: [[610, 684, 184], [607, 685, 251], [608, 686, 322],
-    [608, 686, 395], [609, 686, 471], [608, 686, 545], [608, 686, 618], [609, 687, 694], [610, 686, 774], [610, 689, 852]] },
-  { rows: [0, 1, 2, 3, 4, 5, 6, 7, 8], edges: [[717, 794, 216, 218], [718, 795, 286], [720, 796, 358],
-    [721, 797, 433], [721, 798, 508], [722, 798, 581], [722, 800, 654], [723, 800, 733], [723, 800, 814], [724, 800, 891]] },
-  { rows: [0, 1, 6, 7, 8], edges: [[828, 901, 183], [825, 902, 250], [827, 903, 322],
-    [828, 904, 396], [830, 905, 473], [831, 909, 546], [832, 913, 617], [835, 917, 694], [837, 918, 773], [838, 919, 853]] },
-  { rows: [6, 7], edges: [[932, 1008, 217], [935, 1011, 285], [939, 1016, 358],
-    [942, 1019, 432], [945, 1024, 507], [948, 1027, 581], [951, 1032, 653], [952, 1032, 733], [953, 1035, 813], [955, 1036, 893]] },
-  { rows: [7, 8], edges: [null, null, null, null, null, [1064, 1142, 544],
-    [1065, 1145, 617], [1067, 1150, 694], [1070, 1151, 773], [1072, 1151, 852]] },
-  { rows: [7], edges: [null, null, null, null, null, null,
-    [1183, 1264, 653], [1185, 1266, 733], [1188, 1268, 812], [1190, 1270, 892]] },
-  { rows: [7], edges: [null, null, null, null, null, null, null,
-    [1300, 1384, 693], [1303, 1384, 773], [1305, 1385, 851]] },
-  { rows: [], edges: [null, null, null, null, null, null, null, [1420, 1500, 732], [1421, 1502, 811]] }
-];
-const QUARRY_TERRACE_COLUMNS = [
-  { rows: [], edges: [[927, 1007, 216], [932, 1008, 282], [936, 1009, 349], [936, 1011, 419]] },
-  { rows: [2, 3], edges: [[1036, 1105, 181], [1029, 1100, 247], [1028, 1098, 315],
-    [1029, 1100, 383], [1037, 1106, 450]] },
-  { rows: [0, 1, 2, 3], edges: [[1135, 1201, 215], [1130, 1199, 281], [1132, 1200, 348],
-    [1135, 1207, 417], [1137, 1207, 489]] },
-  { rows: [0, 1, 2, 3], edges: [[1233, 1300, 182], [1232, 1301, 248], [1234, 1308, 315],
-    [1238, 1310, 386], [1246, 1316, 460]] },
-  { rows: [0, 1, 2, 3], edges: [[1329, 1403, 216], [1334, 1418, 285, 286], [1341, 1424, 353, 355],
-    [1349, 1435, 426, 430], [1355, 1446, 500]] },
-  { rows: [1, 2, 3, 4], edges: [[1441, 1510, 183], [1446, 1525, 251], [1454, 1538, 321],
-    [1463, 1548, 397], [1479, 1560, 472], [1491, 1566, 552]] },
-  { rows: [2], edges: [[1553, 1621, 216], [1559, 1639, 286], [1566, 1648, 370],
-    [1579, 1650, 445], [1586, 1662, 506]] },
-  { rows: [], edges: [null, null, null, [1670, 1672, 408]] }
-];
-
-function makeQuarryHex(level, col, row, points) {
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  const width = Math.max(...xs) - left;
-  const height = Math.max(...ys) - top;
-  const x = xs.reduce((sum, value) => sum + value, 0) / xs.length;
-  const y = ys.reduce((sum, value) => sum + value, 0) / ys.length;
-  return { id: `${level}:${col},${row}`, level, col, row, q: col, r: row - Math.ceil(col / 2),
-    x, y, left, top, width, height, points };
-}
-
-function traceQuarryColumns(level, columns) {
-  return columns.flatMap(({ rows, edges }, col) => rows.map(row => {
-    const [left, right, y, rightY = y] = edges[row];
-    const [bottomLeft, bottomRight, bottomY, bottomRightY = bottomY] = edges[row + 1];
-    const neighborRow = row + 1 - col % 2;
-    const leftEdge = columns[col - 1]?.edges[neighborRow];
-    const rightEdge = columns[col + 1]?.edges[neighborRow];
-    const leftTip = leftEdge ? [leftEdge[1], leftEdge[3] ?? leftEdge[2]] : [left - (right - left) / 2, (y + bottomY) / 2];
-    const rightTip = rightEdge ? [rightEdge[0], rightEdge[2]] : [right + (right - left) / 2, (rightY + bottomRightY) / 2];
-    return makeQuarryHex(level, col, row, [
-      [left, y], [right, rightY], rightTip, [bottomRight, bottomRightY], [bottomLeft, bottomY], leftTip
-    ]);
-  }));
-}
-
-const QUARRY_RAMP = ["floor:7,6", "ramp:0,0", "ramp:0,1", "terrace:2,3"];
-const QUARRY_HEXES = [
-  ...traceQuarryColumns("floor", QUARRY_FLOOR_COLUMNS),
-  ...traceQuarryColumns("terrace", QUARRY_TERRACE_COLUMNS),
-  makeQuarryHex("ramp", 0, 0, [[928, 571], [982, 563], [1017, 588], [989, 634], [951, 653], [913, 617]]),
-  makeQuarryHex("ramp", 0, 1, [[1033, 486], [1104, 476], [1115, 501], [1076, 548], [1017, 588], [982, 563]])
-];
-const QUARRY_HEX_BY_ID = new Map(QUARRY_HEXES.map(hex => [hex.id, hex]));
-
-function isQuarryBattle(game = state) {
-  return game.view === "region" && game.region === "quarry" && Boolean(game.battle);
-}
-
-function savedQuarryHex(id) {
-  // Older battles stored numeric positions on a five-by-five board.
-  if (!Number.isInteger(id) || id < 0 || id >= 25 || id === 0 || id === 5) return id;
-  // Move cells that would now land on a cliff or rubble to nearby clear ground.
-  const moved = { 4: "floor:6,3", 9: "floor:8,6" };
-  return moved[id] ?? `floor:${3 + id % 5},${4 + Math.floor(id / 5)}`;
-}
-
-function restoreQuarryPositions(battle, { heroHex, enemyHex }) {
-  const hero = savedQuarryHex(heroHex);
-  const enemy = savedQuarryHex(enemyHex);
-  const valid = QUARRY_HEX_BY_ID.has(hero) && QUARRY_HEX_BY_ID.has(enemy) && hero !== enemy;
-  battle.heroHex = valid ? hero : QUARRY_START.heroHex;
-  battle.enemyHex = valid ? enemy : QUARRY_START.enemyHex;
-}
-
-function quarryDistance(a, b) {
-  const q = a.q - b.q;
-  const r = a.r - b.r;
-  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-}
-
-function quarryAdjacent(a, b) {
-  if (a.level === b.level && a.level !== "ramp") return quarryDistance(a, b) === 1;
-  const first = QUARRY_RAMP.indexOf(a.id);
-  const second = QUARRY_RAMP.indexOf(b.id);
-  return first !== -1 && second !== -1 && Math.abs(first - second) === 1;
-}
-
-function quarryNeighbors(id) {
-  const from = QUARRY_HEX_BY_ID.get(id);
-  return QUARRY_HEXES.filter(hex => quarryAdjacent(from, hex)).map(hex => hex.id);
-}
-
-function quarryLine(from, to, range) {
-  const a = QUARRY_HEX_BY_ID.get(from);
-  const b = QUARRY_HEX_BY_ID.get(to);
-  if (a.level !== b.level || a.level === "ramp") {
-    const start = QUARRY_RAMP.indexOf(from);
-    const end = QUARRY_RAMP.indexOf(to);
-    if (start === -1 || end === -1) return [];
-    const direction = Math.sign(end - start);
-    return Array.from({ length: Math.min(Math.abs(end - start), range) },
-      (_, i) => QUARRY_RAMP[start + (i + 1) * direction]);
-  }
-  const distance = quarryDistance(a, b);
-  const line = [];
-  for (let step = 1; step <= Math.min(distance, range); step += 1) {
-    // Interpolate in cube coordinates and round back to a hex on the plane.
-    const q = a.q + (b.q - a.q) * step / distance + 0.000001;
-    const r = a.r + (b.r - a.r) * step / distance + 0.000001;
-    const s = -q - r;
-    let roundedQ = Math.round(q);
-    let roundedR = Math.round(r);
-    const qError = Math.abs(roundedQ - q);
-    const rError = Math.abs(roundedR - r);
-    const sError = Math.abs(Math.round(s) - s);
-    if (qError > rError && qError > sError) roundedQ = -roundedR - Math.round(s);
-    else if (rError > sError) roundedR = -roundedQ - Math.round(s);
-    const hex = QUARRY_HEXES.find(cell => cell.level === a.level && cell.q === roundedQ && cell.r === roundedR);
-    if (!hex) break;
-    line.push(hex.id);
-  }
-  return line;
-}
-
-function quarryThreat(battle) {
-  return battle.intent === "attack" ? quarryLine(battle.enemyHex, battle.heroHex, QUARRY_ATTACK_RANGE) : [];
-}
-
-function quarryEnemyStep(battle) {
-  const { heroHex, enemyHex } = battle;
-  const hero = QUARRY_HEX_BY_ID.get(heroHex);
-  const queue = [{ id: enemyHex, first: enemyHex }];
-  const visited = new Set([enemyHex]);
-  for (const { id, first } of queue) {
-    if (quarryAdjacent(QUARRY_HEX_BY_ID.get(id), hero)) return first;
-    for (const next of quarryNeighbors(id)) {
-      if (visited.has(next)) continue;
-      visited.add(next);
-      queue.push({ id: next, first: id === enemyHex ? next : first });
-    }
-  }
-  return enemyHex;
-}
-
 const UPGRADE_COST = 2;
 const BRIDGE_COST = 4;
 const BRIDGE_PATROL = "bridgePatrol";
@@ -764,94 +570,38 @@ function startFight() {
     intent: state.region === "quarry" ? "attack" : event.openingIntent,
     swordStrikes: 0
   };
-  if (isQuarryBattle()) restoreQuarryPositions(state.battle, {});
+  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
   log(`${event.enemy} вступает в бой.`);
-}
-
-function isAmuletStrike() {
-  return state.amulet === "equipped" && state.battle.swordStrikes === 1;
-}
-
-function damageToEnemy(baseDamage, doubled = false) {
-  const damage = state.battle.intent === "guard" ? baseDamage - GUARD_REDUCTION : baseDamage;
-  return doubled ? damage * 2 : damage;
 }
 
 function fightTurn(action, destination) {
   const battle = state.battle;
-  if (!battle) return;
-  const quarry = isQuarryBattle();
-  const moving = action === "step";
-  const skipping = action === "skip";
-  if (skipping && !quarry) return;
-  if (moving && (!quarry || destination === battle.enemyHex || !quarryNeighbors(battle.heroHex).includes(destination))) return;
-  if (quarry && action === "strike" &&
-      !quarryAdjacent(QUARRY_HEX_BY_ID.get(battle.heroHex), QUARRY_HEX_BY_ID.get(battle.enemyHex))) return;
-  if (quarry && action === "flare" && !quarryLine(battle.heroHex, battle.enemyHex, QUARRY_ATTACK_RANGE).includes(battle.enemyHex)) return;
-  const threatened = quarry ? quarryThreat(battle) : [];
-  const guarding = battle.intent === "guard";
-  const resting = action === "rest";
-  const flare = action === "flare";
-  let result;
-
-  if (moving) {
-    battle.heroHex = destination;
-    result = "Вы сделали шаг.";
-  } else if (skipping) {
-    result = "Вы пропустили ход.";
-  } else if (resting) {
-    const recovered = Math.min(REST_STAMINA, MAX_STAMINA - state.stamina);
-    if (!recovered) return;
-    state.stamina += recovered;
-    result = `Вы перевели дух. Силы +${recovered}.`;
-  } else {
-    const cost = flare ? FLARE_STAMINA : STRIKE_STAMINA;
-    if (state.stamina < cost) return;
-    state.stamina -= cost;
-    const amplified = !flare && isAmuletStrike();
-    const damage = damageToEnemy(flare ? FLARE_DAMAGE : STRIKE_DAMAGE, amplified);
-    if (!flare) battle.swordStrikes += 1;
-    const amuletResult = amplified ? `Амулет удвоил урон до ${damage}. ` : "";
-    battle.health = Math.max(0, battle.health - damage);
-    if (battle.health === 0) {
-      state.battle = null;
-      if (battle.crossing) {
-        state.resolved.add(BRIDGE_PATROL);
-        state.selected = battle.crossing;
-        const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
-        log(crossingResult);
-        moveTo(battle.crossing, crossingResult + " ");
-        if (state.point !== battle.crossing) state.selected = state.point;
-        return;
-      }
-      state.cargo += 3;
-      if (!battle.roadGuards) state.resolved.add(state.point);
-      state.selected = state.point;
-      log(`${amuletResult}Бой выигран. Получено 3 металла.`);
-      return;
-    }
-    result = amplified ? amuletResult.trimEnd() : `Урон противнику — ${damage}.`;
+  const turn = resolveCombatTurn(state, action, destination);
+  if (!turn) return;
+  if (turn.outcome === "defeat") {
+    failTrip("Вы потеряли сознание в бою.");
+    return;
+  }
+  if (turn.outcome === "continue") {
+    log(turn.message);
+    return;
   }
 
-  if (guarding) {
-    const next = quarry ? quarryEnemyStep(battle) : null;
-    if (quarry && next !== battle.enemyHex) {
-      battle.enemyHex = next;
-      log(`${result} Противник приблизился.`);
-    } else log(`${result} Противник остался в защите.`);
-  } else if (flare) {
-    log(`${result} Вспышка сорвала атаку противника.`);
-  } else if (quarry && !threatened.includes(battle.heroHex)) {
-    log(`${result} Удар стража прошёл мимо.`);
-  } else {
-    state.health = Math.max(0, state.health - ENEMY_DAMAGE);
-    if (!state.health) {
-      failTrip("Вы потеряли сознание в бою.");
-      return;
-    }
-    log(`${result} Ответный удар отнял ${ENEMY_DAMAGE} здоровья.`);
+  const { amuletResult } = turn;
+  state.battle = null;
+  if (battle.crossing) {
+    state.resolved.add(BRIDGE_PATROL);
+    state.selected = battle.crossing;
+    const crossingResult = `${amuletResult}Патруль побеждён. Переход через мост свободен.`;
+    log(crossingResult);
+    moveTo(battle.crossing, crossingResult + " ");
+    if (state.point !== battle.crossing) state.selected = state.point;
+    return;
   }
-  battle.intent = guarding ? "attack" : "guard";
+  state.cargo += 3;
+  if (!battle.roadGuards) state.resolved.add(state.point);
+  state.selected = state.point;
+  log(`${amuletResult}Бой выигран. Получено 3 металла.`);
 }
 
 function withdraw() {
@@ -895,7 +645,7 @@ function fightGuards() {
     name: ROAD_GUARDS, health: ENEMY_HEALTH, intent: state.region === "quarry" ? "attack" : "guard",
     swordStrikes: 0, roadGuards: true
   };
-  if (isQuarryBattle()) restoreQuarryPositions(state.battle, {});
+  if (isQuarryBattle(state)) restoreQuarryPositions(state.battle, {});
   log("Вы вступили в бой с дорожными стражниками.");
 }
 
@@ -1417,45 +1167,17 @@ function describeGuards() {
   return { label: "Обратный путь", title: ROAD_GUARDS, notice: state.expedition.guards, rows: [], buttons };
 }
 
-function describeBattle() {
-  const route = routeToExit();
-  const retreat = links(state.point).find(edge => edge.to === state.battle.from);
-  const patrol = Boolean(state.battle.crossing);
-  const guarding = state.battle.intent === "guard";
-  const amplified = isAmuletStrike();
-  const strike = damageToEnemy(STRIKE_DAMAGE, amplified);
-  const amuletStatus = amplified ? "Следующий удар мечом ×2" : state.battle.swordStrikes === 0 ? "Сработает на втором ударе" : "Уже сработал в этом бою";
-  const flare = damageToEnemy(FLARE_DAMAGE);
+function battleViewOptions() {
   return {
-    label: "Пошаговый бой",
-    title: "Ваш ход",
-    text: guarding
-      ? "Противник тратит ход на защиту. Кнопки показывают урон с её учётом."
-      : "Если противник выживет, он ударит в ответ. Вспышка фонаря сорвёт атаку.",
-    rows: [
-      ["Запас сил", `${state.stamina} / ${MAX_STAMINA}`],
-      ...(state.amulet === "equipped" ? [["Амулет", amuletStatus, amplified ? "good" : ""]] : []),
-      ["До выхода", lightAmount(route.light), state.light < route.light ? "danger" : ""]
-    ],
-    buttons: [
-      button(amplified ? "Ударить с амулетом" : "Ударить", "strike", {
-        detail: `Урон ${strike} · Силы −${STRIKE_STAMINA}`, primary: true, disabled: state.stamina < STRIKE_STAMINA
-      }),
-      button("Ослепить фонарём", "flare", {
-        detail: `Урон ${flare} · Силы −${FLARE_STAMINA}`, disabled: state.stamina < FLARE_STAMINA
-      }),
-      button("Перевести дух", "recoverStamina", {
-        detail: state.stamina === MAX_STAMINA ? "Полный запас" : `Силы +${Math.min(REST_STAMINA, MAX_STAMINA - state.stamina)}`,
-        disabled: state.stamina === MAX_STAMINA
-      }),
-      state.battle.roadGuards ? button("Обойти стражу", "withdraw", {
-        detail: `Свет −${GUARD_DETOUR_LIGHT}`, disabled: !canDetourGuards()
-      }) : button("Отступить", "withdraw", {
-        detail: patrol ? "На Просеку" : retreat ? `Свет −${retreat.light}` : "",
-        disabled: !patrol && (!retreat || state.light < retreat.light)
-      })
-    ]
+    retreat: links(state.point).find(edge => edge.to === state.battle.from),
+    guardDetour: { light: GUARD_DETOUR_LIGHT, allowed: canDetourGuards() }
   };
+}
+
+function renderCombatHud() {
+  const screen = elements["quarry-combat"];
+  screen.hidden = !isQuarryBattle(state);
+  if (!screen.hidden) renderQuarryCombat(elements, state, { ...battleViewOptions(), oilAction: renderOilAction() });
 }
 
 function renderOilAction() {
@@ -1651,7 +1373,7 @@ function renderDetails() {
   }
 
   let details;
-  if (state.battle) details = describeBattle();
+  if (state.battle) details = describeBattle(state, routeToExit(), battleViewOptions());
   else if (guardsBlocking()) details = describeGuards();
   else if (cacheAwaitingChoice()) details = describeCache();
   else if (inCamp) details = describeCamp();
@@ -1917,114 +1639,6 @@ function nextStepControl(points, actions, pins, spots, workshopAction) {
   return findAction("oil") ?? findAction("return") ?? findAction("leaveCrate");
 }
 
-function quarryPosition(hex) {
-  return `--x:${hex.x / QUARRY_ART_WIDTH * 100}%;--y:${hex.y / QUARRY_ART_HEIGHT * 100}%`;
-}
-
-function quarryHexStyle(hex) {
-  const points = hex.points.map(([x, y]) => [(x - hex.left) / hex.width * 100, (y - hex.top) / hex.height * 100]);
-  const polygon = coords => coords.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(", ");
-  const inset = points.map(([x, y]) => [50 + (x - 50) * .96, 50 + (y - 50) * .94]);
-  return `--x:${hex.left / QUARRY_ART_WIDTH * 100}%;--y:${hex.top / QUARRY_ART_HEIGHT * 100}%;
-    --width:${hex.width / QUARRY_ART_WIDTH * 100}%;--height:${hex.height / QUARRY_ART_HEIGHT * 100}%;
-    --shape:polygon(${polygon(points)});
-    --outline:polygon(evenodd,${polygon([...points, points[0], inset[0], ...inset.slice(1).reverse(), inset[0]])})`;
-}
-
-function quarryMeter(resource, label, current, max) {
-  return `<div class="quarry-meter" data-meter="${resource}" role="meter"
-    aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${current}">
-    <span>${label}</span><span>${current} / ${max}</span>
-    <span class="quarry-meter-track" aria-hidden="true"><i style="--fill:${current / max * 100}%"></i></span>
-  </div>`;
-}
-
-function quarryAction(label, action, art, detail, disabled) {
-  return `<button class="quarry-action quarry-frame" type="button" data-action="${action}" data-value=""
-    title="${detail}"${disabled ? " disabled" : ""}>
-    <span class="quarry-art" data-art="${art}" aria-hidden="true"></span>
-    <span>${label}<span class="sr-only">. ${detail}</span></span>
-  </button>`;
-}
-
-function renderQuarryCombat() {
-  const screen = elements["quarry-combat"];
-  screen.hidden = !isQuarryBattle();
-  if (screen.hidden) return;
-
-  const battle = state.battle;
-  const hero = QUARRY_HEX_BY_ID.get(battle.heroHex);
-  const guard = QUARRY_HEX_BY_ID.get(battle.enemyHex);
-  const threat = quarryThreat(battle);
-  const steps = quarryNeighbors(hero.id).filter(id => id !== guard.id);
-  const canStrike = quarryAdjacent(hero, guard);
-  const flareInRange = quarryLine(hero.id, guard.id, QUARRY_ATTACK_RANGE).includes(guard.id);
-  const grid = elements["quarry-hexes"];
-  grid.innerHTML = QUARRY_HEXES.map(hex => {
-    const dangerous = threat.includes(hex.id);
-    const canStep = steps.includes(hex.id);
-    const tile = hex.id === hero.id ? "hero" : hex.id === guard.id ? "guard" : "";
-    const label = `${QUARRY_LEVEL_NAMES[hex.level]}, клетка ${hex.col + 1}, ${hex.row + 1}${canStep ? dangerous ? ". Шаг в зону удара" : ". Доступный шаг" : ""}`;
-    return `<button type="button" class="quarry-hex" style="${quarryHexStyle(hex)}"
-      data-action="quarryStep" data-value="${hex.id}" data-terrain="${hex.level}" data-tile="${tile}" data-threat="${dangerous}" data-step="${canStep}"
-      aria-label="${label}"${canStep ? "" : " disabled"}><span aria-hidden="true"></span></button>`;
-  }).join("");
-
-  const flipped = hero.x > guard.x;
-  for (const [key, hex] of [["hero", hero], ["guard", guard]]) {
-    const figure = elements[`quarry-${key}`];
-    figure.style.cssText = `${quarryPosition(hex)};--figure-height:${10 + hex.y / QUARRY_ART_HEIGHT * 10}%;`;
-    figure.dataset.flipped = flipped;
-    figure.style.zIndex = Math.round(hex.y) + 4;
-  }
-  elements["quarry-hero-ring"].style.cssText = `${quarryPosition(hero)};
-    --ring-width:${hero.width / QUARRY_ART_WIDTH * 65}%;--ring-height:${hero.height / QUARRY_ART_HEIGHT * 53}%`;
-  elements["quarry-swing"].hidden = threat.length < 2;
-  if (threat.length >= 2) {
-    const arrow = QUARRY_HEX_BY_ID.get(threat[1]);
-    const previous = QUARRY_HEX_BY_ID.get(threat[0]);
-    const angle = Math.atan2(arrow.y - previous.y, arrow.x - previous.x) * 180 / Math.PI;
-    elements["quarry-swing"].style.cssText = `${quarryPosition(arrow)};--angle:${angle}deg`;
-  }
-
-  const amplified = isAmuletStrike();
-  const rest = Math.min(REST_STAMINA, MAX_STAMINA - state.stamina);
-  const retreat = links(state.point).find(edge => edge.to === battle.from);
-  const leaveText = battle.roadGuards ? `Обойти стражу · −${GUARD_DETOUR_LIGHT} свет` : retreat
-    ? `Отступить · −${retreat.light} свет` : "Отступить";
-  const canLeave = battle.roadGuards ? canDetourGuards() : retreat && state.light >= retreat.light;
-  const enemyIntent = ENEMY_INTENTS[battle.intent].title;
-  elements["quarry-order-list"].innerHTML = `
-    <li class="quarry-order-card quarry-frame" aria-current="step" title="Герой · Ваш ход">
-      <span class="quarry-art" data-art="hero" aria-hidden="true"></span>
-      <span class="sr-only">Герой. Ваш ход</span>
-    </li>
-    <li class="quarry-order-card quarry-frame" title="${battle.name} · ${enemyIntent} · ХП ${battle.health} / ${ENEMY_HEALTH}">
-      <span class="quarry-art" data-art="guard" aria-hidden="true"></span>
-      <span class="quarry-enemy-health" aria-hidden="true"><i style="--fill:${battle.health / ENEMY_HEALTH * 100}%"></i></span>
-      <span class="sr-only">${battle.name}. ${enemyIntent}. ХП ${battle.health} / ${ENEMY_HEALTH}</span>
-    </li>`;
-  elements["quarry-meters"].innerHTML = `
-    ${quarryMeter("health", "ХП", state.health, MAX_HEALTH)}
-    ${quarryMeter("stamina", "Запас сил", state.stamina, MAX_STAMINA)}`;
-  elements["quarry-actions"].innerHTML = `
-    ${quarryAction("Удар", "strike", "strike", canStrike ?
-      `Урон ${damageToEnemy(STRIKE_DAMAGE, amplified)} · Силы −${STRIKE_STAMINA}` : "Подойдите вплотную", !canStrike || state.stamina < STRIKE_STAMINA)}
-    ${quarryAction("Вспышка", "flare", "flare", flareInRange ?
-      `Урон ${damageToEnemy(FLARE_DAMAGE)} · Силы −${FLARE_STAMINA}` : "Нужна прямая видимость в пределах 3 клеток",
-      !flareInRange || state.stamina < FLARE_STAMINA)}
-    ${quarryAction("Перевести дух", "recoverStamina", "rest", rest ? `Силы +${rest}` : "Полный запас", !rest)}`;
-  const status = elements["quarry-status"];
-  status.innerHTML = `
-    <p class="quarry-intent" data-intent="${battle.intent}">${enemyIntent}</p>
-    <p class="quarry-result"></p>
-    <div class="quarry-secondary">
-      <button type="button" data-action="withdraw" data-value=""${canLeave ? "" : " disabled"}>${leaveText}</button>
-      ${renderOilAction()}
-    </div>`;
-  status.querySelector(".quarry-result").textContent = state.lastResult;
-}
-
 function currentMapPaths(map) {
   return describeMapPaths(map, state, { surcharge: routeSurcharge(), isBlocked: routeBlocked });
 }
@@ -2100,17 +1714,7 @@ function renderScene() {
   elements["settlement-spots"].hidden = scene !== "settlement";
   if (scene === "camp") renderHubSpots();
   if (scene === "settlement") renderSettlementSpots();
-  const intent = battle && ENEMY_INTENTS[battle.intent];
-  elements.encounter.hidden = !battle;
-  elements.encounter.innerHTML = battle ? `<span class="enemy-glyph" aria-hidden="true">⚔︎</span>
-    <h2>${battle.name}</h2>
-    <div class="health-track" aria-hidden="true"><span style="width:${battle.health / ENEMY_HEALTH * 100}%"></span></div>
-    <small>Здоровье противника ${battle.health} / ${ENEMY_HEALTH}</small>
-    <div class="enemy-intent ${battle.intent}">
-      <span class="intent-label">Намерение противника</span>
-      <span class="intent-title">${intent.title}</span>
-      <span class="intent-detail">${intent.detail}</span>
-    </div>` : "";
+  renderCombatEncounter(elements.encounter, battle);
   drawCurrentMapRoutes();
   if (changedScreen) window.scrollTo(0, 0);
 }
@@ -2165,15 +1769,11 @@ function render({ showWorldMap = false, showHero = false } = {}) {
   renderNavigation();
   renderHud();
   renderScene();
-  renderQuarryCombat();
+  renderCombatHud();
   renderDetails();
   renderJournal();
   renderProgressButton();
-  const intent = state.battle && ENEMY_INTENTS[state.battle.intent];
-  const intentDetail = isQuarryBattle() && state.battle.intent === "attack"
-    ? `Удар на ${ENEMY_DAMAGE} урона по отмеченным клеткам` : intent?.detail;
-  const currentIntent = intent ? `Намерение противника — ${intent.title.toLowerCase()}. ${intentDetail}.` : "";
-  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, currentIntent].filter(Boolean).join(" ");
+  const latest = pendingExpeditionEvent() ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
   renderExpeditionEvent();
 }
@@ -2258,61 +1858,17 @@ elements["journal-panel"].addEventListener("click", event => {
   if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
 });
 
-let quarryAnimationPlaying = false;
-
-function quarryFigureMotion(figure, x, y, duration, delay = 0) {
-  const poses = figure.animate([
-    { objectPosition: "0% 50%", offset: 0, easing: "steps(1, end)" },
-    { objectPosition: "50% 50%", offset: .24, easing: "steps(1, end)" },
-    { objectPosition: "100% 50%", offset: .52, easing: "steps(1, end)" },
-    { objectPosition: "50% 50%", offset: .77, easing: "steps(1, end)" },
-    { objectPosition: "0% 50%", offset: 1 }
-  ], { duration, delay });
-  const movement = figure.animate([
-    { translate: "0px 0px", offset: 0 },
-    { translate: `${-x * .24}px ${-y * .24}px`, offset: .24 },
-    { translate: `${x}px ${y}px`, offset: .52 },
-    { translate: "0px 0px", offset: 1 }
-  ], { duration, delay });
-  return [poses.finished, movement.finished];
-}
-
-async function playQuarryStrike(parry) {
-  const hero = elements["quarry-hero"];
-  const guard = elements["quarry-guard"];
-  if (!hero.naturalWidth || !guard.naturalWidth || typeof hero.animate !== "function" ||
-      document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const heroRect = hero.getBoundingClientRect();
-  const guardRect = guard.getBoundingClientRect();
-  const x = guardRect.left + guardRect.width * .5 - heroRect.left - heroRect.width * .5;
-  const y = guardRect.top + guardRect.height * .9 - heroRect.top - heroRect.height * .9;
-  const distance = Math.hypot(x, y);
-  const reach = distance ? Math.min(.23, 28 / distance) : 0;
-  const screen = elements["quarry-combat"];
-  quarryAnimationPlaying = true;
-  screen.setAttribute("aria-busy", "true");
-  try {
-    const motion = quarryFigureMotion(hero, x * reach, y * reach, 550);
-    if (parry) motion.push(...quarryFigureMotion(guard, x * reach * .36, y * reach * .36, 405, 95));
-    await Promise.allSettled(motion);
-  } finally {
-    quarryAnimationPlaying = false;
-    screen.removeAttribute("aria-busy");
-  }
-}
-
 async function performAction(action, value) {
-  if (quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle() && action === "worldMap")) return false;
+  if (quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle(state) && action === "worldMap")) return false;
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
-    const strikeBattle = action === "strike" && isQuarryBattle() ? state.battle : null;
+    const strikeBattle = action === "strike" && isQuarryBattle(state) ? state.battle : null;
     const strikes = strikeBattle?.swordStrikes;
     const parry = strikeBattle?.intent === "guard";
     actions[action](value);
     saveProgress(true);
-    if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(parry);
+    if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(elements, parry);
     const changingEquipment = action === "equip" || action === "equipAmulet";
     render(changingEquipment ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
   } else return false;
