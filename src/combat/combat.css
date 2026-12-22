@@ -65,11 +65,32 @@
 .game-shell:has(.quarry-combat:not([hidden])) > main { container-type: normal; }
 .game-shell:has(.quarry-combat:not([hidden])) :is(.topbar-inner, .playfield),
 .game-shell:has(.quarry-combat:not([hidden])) .topbar:not(:has(.save-notice:not([hidden]))) { display: none; }
+.game-shell:has(.quarry-combat:not([hidden])) .topbar { position: static; }
+.game-shell:has(.quarry-combat:not([hidden])) ~ .chronicle-build {
+  position: static;
+  align-self: flex-start;
+  margin: 8px 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+
+@media (width > 970px) and (height > 500px) {
+  .game-shell:has(.quarry-combat:not([hidden])):not(:has(.save-notice:not([hidden]))) ~ .chronicle-build {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    margin: 0;
+  }
+}
 
 .quarry-combat {
-  --quarry-unit: clamp(76px, min(5.8vw, 10.5dvh), 104px);
+  --quarry-unit: clamp(76px, min(5.4vw, 10dvh), 101px);
   --quarry-gap: clamp(5px, .52vw, 10px);
-  --quarry-margin: clamp(9px, 1.15vw, 22px);
+  --quarry-margin: clamp(8px, .65vw, 14px);
+  --quarry-corner-left: url("../../assets/interface/iron-carving-left.png");
+  --quarry-corner-right: url("../../assets/interface/iron-carving-right.png");
+  --quarry-corner-size: clamp(26px, 3.15vw, 55px);
+  --quarry-wood: var(--oak) center / 250px auto;
+  --quarry-edge: linear-gradient(#b99163, #533520 58%, #9b724c);
+  --quarry-face: linear-gradient(140deg, #1b140d75, #100d09ad), var(--quarry-wood);
   display: grid;
   flex: 1;
   grid-template: minmax(100dvh, 1fr) / minmax(0, 1fr);
@@ -189,10 +210,42 @@
 }
 .quarry-figure[data-flipped="true"] { transform: translate(-50%, -90%) scaleX(-1); }
 .quarry-frame {
+  --quarry-cut: 8px;
+  --quarry-frame-shape: polygon(var(--quarry-cut) 0, calc(100% - var(--quarry-cut)) 0,
+    100% var(--quarry-cut), 100% calc(100% - var(--quarry-cut)),
+    calc(100% - var(--quarry-cut)) 100%, var(--quarry-cut) 100%,
+    0 calc(100% - var(--quarry-cut)), 0 var(--quarry-cut));
   position: relative;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  background: var(--panel);
+  isolation: isolate;
+  border: 0;
+  clip-path: var(--quarry-frame-shape);
+  background: var(--quarry-edge);
+}
+.quarry-frame::before {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  clip-path: var(--quarry-frame-shape);
+  background: var(--quarry-face);
+  box-shadow: inset 0 0 0 1px #c29a685e, inset 0 0 0 3px #2e1b11bd, inset 0 0 12px #160d08a1;
+  pointer-events: none;
+  content: "";
+}
+:is(.quarry-order, .quarry-character, .quarry-turn-controls)::before {
+  background: var(--quarry-corner-left) top left / var(--quarry-corner-size) auto no-repeat,
+    var(--quarry-corner-right) top right / var(--quarry-corner-size) auto no-repeat,
+    var(--quarry-face);
+  box-shadow: inset 0 0 0 2px #ab825379, inset 0 0 0 5px #20150dd4, inset 0 0 12px #160d08a1;
+}
+:is(.quarry-order, .quarry-character, .quarry-turn-controls)::after {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: var(--quarry-corner-left) top left / calc(var(--quarry-corner-size) * .6) auto no-repeat,
+    var(--quarry-corner-right) top right / calc(var(--quarry-corner-size) * .6) auto no-repeat;
+  transform: rotate(180deg);
+  pointer-events: none;
+  content: "";
 }
 .quarry-art {
   display: block;
@@ -211,19 +264,26 @@
   place-self: start center;
   display: grid;
   justify-items: center;
-  gap: 4px;
   margin-top: var(--quarry-margin);
   pointer-events: none;
 }
-.quarry-order { padding: var(--quarry-gap); min-width: max-content; }
+.quarry-order {
+  --quarry-cut: 13px;
+  min-width: max-content;
+  padding: clamp(11px, 1vw, 17px) clamp(20px, 2.4vw, 41px) clamp(14px, 1.35vw, 23px);
+}
 .quarry-order h2 {
   margin: 0 0 var(--quarry-gap);
   color: #f1d0a0;
   text-align: center;
-  font-size: var(--type-label); font-weight: 400; line-height: 1.2;
+  font-size: clamp(19px, 1.95vw, 33px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-shadow: 0 2px 3px #100c08;
 }
 .quarry-order-list {
   display: flex;
+  justify-content: center;
   gap: var(--quarry-gap);
   margin: 0;
   padding: 0;
@@ -233,11 +293,20 @@
   display: block;
   width: var(--quarry-unit);
   height: var(--quarry-unit);
-  padding: 2px;
-  overflow: hidden;
+  padding: 6px;
 }
+.quarry-order-card .quarry-art, .quarry-profile .quarry-art { clip-path: var(--quarry-frame-shape); }
 .quarry-order-card { pointer-events: auto; }
-.quarry-order-card[aria-current] { border-color: var(--gold-bright); }
+.quarry-order-card[aria-current] { --quarry-edge: #ffcf81; }
+.quarry-order-card[aria-current]::after {
+  position: absolute;
+  inset: 3px;
+  border: 2px solid #ffdc9e;
+  clip-path: var(--quarry-frame-shape);
+  box-shadow: inset 0 0 8px #ed9c4bcc;
+  pointer-events: none;
+  content: "";
+}
 .quarry-enemy-health {
   position: absolute;
   right: 9%;
@@ -249,41 +318,71 @@
 }
 .quarry-enemy-health i { display: block; width: var(--fill); height: 100%; background: #b36150; }
 .quarry-skip {
-  padding: .45em .85em .52em;
+  --quarry-face: linear-gradient(#402b1887, #1e160dbb), var(--quarry-wood);
+  z-index: 1;
+  margin-top: -5px;
+  min-width: clamp(150px, 20vw, 337px);
+  min-height: 36px;
+  padding: .55em 1.5em;
   pointer-events: auto;
   color: #eed1a6;
-  font: inherit;
+  font-size: clamp(15px, 1.6vw, 27px);
 }
 .quarry-skip span { margin-right: .35em; color: #e6a14e; font-size: 1.28em; line-height: .75; }
 
 .quarry-character {
+  --quarry-cut: 13px;
+  --quarry-character-pad: clamp(13px, 1.48vw, 25px);
+  --quarry-profile-size: clamp(81px, 6.5vw, 110px);
+  --quarry-meter-width: max(var(--quarry-profile-size), 7.6em);
+  --quarry-joint: calc(var(--quarry-meter-width) + 2 * var(--quarry-character-pad));
+  --quarry-joint-top: calc(var(--quarry-profile-size) + var(--quarry-character-pad) + var(--quarry-gap) / 2);
+  --quarry-frame-shape: polygon(var(--quarry-cut) 0, calc(var(--quarry-joint) - var(--quarry-cut)) 0,
+    var(--quarry-joint) var(--quarry-cut), var(--quarry-joint) calc(var(--quarry-joint-top) - 7px),
+    calc(var(--quarry-joint) + 7px) var(--quarry-joint-top),
+    calc(100% - var(--quarry-cut)) var(--quarry-joint-top),
+    100% calc(var(--quarry-joint-top) + var(--quarry-cut)), 100% calc(100% - var(--quarry-cut)),
+    calc(100% - var(--quarry-cut)) 100%, var(--quarry-cut) 100%,
+    0 calc(100% - var(--quarry-cut)), 0 var(--quarry-cut));
   z-index: 1;
   place-self: end start;
   display: grid;
-  grid-template-columns: var(--quarry-unit) minmax(7.25em, max-content);
-  align-items: center;
+  grid-template-columns: var(--quarry-meter-width) max-content;
+  grid-template-rows: var(--quarry-profile-size) auto;
   gap: var(--quarry-gap);
   margin: var(--quarry-margin);
-  padding: var(--quarry-gap);
+  padding: var(--quarry-character-pad);
+  font-size: clamp(13px, 1.05vw, 18px);
   pointer-events: none;
 }
-.quarry-profile { grid-area: 1 / 1 / span 2; }
-.quarry-meters { grid-area: 1 / 2; display: grid; gap: .44em; }
+.quarry-character::before {
+  background: var(--quarry-corner-left) top left / var(--quarry-corner-size) auto no-repeat,
+    var(--quarry-corner-right) left calc(var(--quarry-joint) - var(--quarry-corner-size) - 2px) top /
+      var(--quarry-corner-size) auto no-repeat,
+    var(--quarry-face);
+}
+.quarry-profile {
+  grid-area: 1 / 1;
+  width: var(--quarry-profile-size);
+  height: var(--quarry-profile-size);
+  justify-self: center;
+}
+.quarry-meters { grid-area: 2 / 1; display: grid; align-content: end; gap: .5em; }
 .quarry-meter {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .18em .16em;
-  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
 .quarry-meter > span { white-space: nowrap; }
 .quarry-meter-track {
   grid-column: 1 / -1;
-  height: .65em;
-  border: 1px solid #a9865d;
-  border-radius: 2px;
+  height: .78em;
+  border: 1px solid #ab8156;
+  border-radius: .32em;
   background: #17130f;
   padding: 1px;
+  box-shadow: inset 0 1px 2px #100b08;
 }
 .quarry-meter-track i {
   display: block;
@@ -294,35 +393,38 @@
 .quarry-meter[data-meter="stamina"] i { background: linear-gradient(#ddba71, #a4783d); }
 .quarry-terrain {
   grid-area: 2 / 2;
+  align-self: end;
   display: grid;
   align-content: center;
-  gap: .28em;
-  padding-top: .35em;
-  border-top: 1px solid var(--line);
-  font-size: var(--type-caption);
+  gap: .38em;
+  padding: .45em .55em;
+  font-size: clamp(13px, 1.1vw, 19px);
+  white-space: nowrap;
 }
 .quarry-terrain span { display: flex; gap: .4em; align-items: center; }
 .quarry-terrain b { width: .75em; color: #b4aa96; font: 600 1.22em/.85 var(--font-ui); }
 .quarry-terrain span + span b { color: #e8a14a; transform: rotate(-90deg); }
 
 .quarry-turn-controls {
+  --quarry-cut: 14px;
   z-index: 1;
   place-self: end center;
   display: flex;
   gap: var(--quarry-gap);
   margin-bottom: var(--quarry-margin);
-  padding: var(--quarry-gap);
+  padding: clamp(12px, 1.35vw, 23px) clamp(14px, 2.15vw, 36px);
 }
 .quarry-action {
-  width: var(--quarry-unit);
-  height: var(--quarry-unit);
+  --quarry-edge: linear-gradient(#be965f, #57391f 65%, #a87a4d);
+  --quarry-face: linear-gradient(#402b1887, #1e160dbb), var(--quarry-wood);
+  width: calc(var(--quarry-unit) * 1.15);
+  height: calc(var(--quarry-unit) * 1.15);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: .2em;
   padding: .25em;
-  background: var(--surface-raised);
   color: #f1d5ae;
   text-align: center;
   font: inherit;
@@ -334,13 +436,19 @@
   mix-blend-mode: lighten;
 }
 .quarry-action > span:last-child { max-width: 100%; }
-.quarry-action:disabled { border-color: var(--line); background: #211910; color: var(--muted); }
+.quarry-action:disabled {
+  --quarry-edge: #81694e;
+  --quarry-face: linear-gradient(#191410bd, #16120ff0), var(--quarry-wood);
+  color: #baa789;
+}
 .quarry-action:disabled .quarry-art { opacity: .52; }
 :is(.quarry-action, .quarry-skip):enabled:is(:hover, :focus-visible) {
-  border-color: var(--gold);
-  background: var(--surface-hover);
+  --quarry-edge: #ffdb9b;
+  --quarry-face: linear-gradient(#6b4625b2, #2a1e13cb), var(--quarry-wood);
 }
-:is(.quarry-action, .quarry-skip):focus-visible { outline-offset: -4px; }
+:is(.quarry-action, .quarry-skip):focus-visible::before {
+  box-shadow: inset 0 0 0 2px #ffdc9e, inset 0 0 12px #eda74a87;
+}
 
 .quarry-status {
   z-index: 1;
@@ -362,7 +470,7 @@
   padding: .2em .45em;
   border: 1px solid #947953a1;
   border-radius: 2px;
-  background: #1e1913ed;
+  background: linear-gradient(#2e2116ad, #1c1510e6), var(--quarry-wood);
   color: #e2c6a0;
   font: inherit;
   pointer-events: auto;
