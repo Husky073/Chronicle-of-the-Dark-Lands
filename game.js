@@ -40,61 +40,6 @@ const EQUIPMENT = {
   oil: { name: "Маслёнка", detail: "+2 света один раз за вылазку" }
 };
 
-const HUBS = {
-  camp: {
-    id: "camp", title: "Лагерь", to: "в лагерь", at: "в лагере", genitive: "лагеря", restPlace: "У костра",
-    sections: { fire: "Костёр", storage: "Кладовая", workshop: "Мастерская" },
-    lensSection: "workshop", bridgeSection: "workshop"
-  },
-  village: {
-    id: "village", title: "Деревня", to: "в деревню", at: "в деревне", genitive: "деревни", restPlace: "В таверне",
-    sections: { fire: "Таверна", storage: "Кладовая", workshop: "Ремесленник", forge: "Кузнец", alchemist: "Алхимик" },
-    lensSection: "alchemist", bridgeSection: "forge"
-  }
-};
-
-const SETTLEMENTS = {
-  city: {
-    title: "Город у слияния рек", x: 73, y: 82, icon: "village",
-    text: "Рыночная площадь у пристани ведёт к княжескому двору.",
-    spots: {
-      tavern: { title: "Таверна", x: 18.6, y: 48, area: "0% 7%, 15% 5%, 22% 15%, 33% 47%, 32% 73%, 8% 88%, 0% 86%" },
-      market: { title: "Рынок", x: 53.4, y: 62, area: "31% 45%, 36% 40%, 47% 39%, 62% 48%, 63% 60%, 51% 65%, 36% 62%" },
-      court: { title: "Двор князя", x: 68.2, y: 36, area: "59% 15%, 65% 2%, 70% 4%, 81% 8%, 84% 18%, 82% 31%, 72% 37%, 69% 46%, 61% 42%" },
-      docks: { title: "Пристань", x: 67, y: 81, area: "51% 70%, 58% 65%, 69% 66%, 78% 69%, 100% 76%, 100% 91%, 84% 94%, 61% 91%" }
-    }
-  },
-  "bandit-camp": {
-    title: "Лагерь разбойников", x: 59, y: 31, icon: "camp",
-    text: "За частоколом в лесной ложбине стоят шатры и дозорная вышка.",
-    spots: {
-      fire: { title: "Костёр", x: 33, y: 71, area: "24% 62%, 31% 54%, 36% 54%, 40% 62%, 42% 68%, 37% 72%, 27% 71%" },
-      tent: { title: "Шатёр атамана", x: 58.8, y: 56, area: "42% 46%, 54% 31%, 58% 16%, 63% 24%, 76% 41%, 72% 56%, 63% 61%, 45% 60%" },
-      store: { title: "Склад", x: 81, y: 76, area: "71% 48%, 99% 34%, 100% 69%, 94% 78%, 76% 76%, 73% 68%" },
-      lookout: { title: "Дозор", x: 80, y: 23, area: "72% 11%, 75% 1%, 84% 5%, 88% 11%, 88% 22%, 91% 31%, 83% 31%, 73% 23%" }
-    }
-  },
-  watchtower: {
-    title: "Сторожевая башня", x: 25, y: 27, icon: "tower",
-    text: "Каменная застава стоит на уступе над речной долиной.",
-    spots: {
-      tower: { title: "Башня", x: 53.6, y: 44, area: "42% 15%, 49% 4%, 58% 0%, 64% 11%, 66% 19%, 62% 32%, 61% 43%, 56% 50%, 45% 48%" },
-      guardroom: { title: "Караульная", x: 36.4, y: 81, area: "5% 56%, 30% 30%, 36% 32%, 45% 57%, 45% 77%, 34% 83%, 16% 85%, 10% 75%" },
-      armory: { title: "Оружейная", x: 70.5, y: 84, area: "58% 61%, 67% 40%, 80% 47%, 88% 61%, 87% 74%, 82% 83%, 66% 86%, 61% 80%" },
-      gate: { title: "Ворота", x: 88.3, y: 47, area: "79% 26%, 86% 16%, 93% 20%, 97% 28%, 96% 46%, 91% 51%, 80% 47%" }
-    }
-  },
-  "forest-hut": {
-    title: "Хижина в лесу", x: 16, y: 63, icon: "village",
-    text: "За ручьём стоят хижина, колодец и навес для трав.",
-    spots: {
-      cabin: { title: "Хижина", x: 42.3, y: 61, area: "6% 33%, 19% 16%, 40% 1%, 47% 12%, 56% 36%, 54% 58%, 49% 64%, 28% 62%, 25% 49%, 11% 43%" },
-      well: { title: "Колодец", x: 18.6, y: 86, area: "3% 53%, 12% 39%, 23% 44%, 27% 56%, 27% 82%, 21% 93%, 8% 91%, 4% 74%" },
-      herbs: { title: "Сушилка трав", x: 86.6, y: 60, area: "74% 33%, 91% 24%, 100% 30%, 100% 62%, 88% 68%, 76% 64%" }
-    }
-  }
-};
-
 const EXPEDITION_EVENTS = {
   cache: { cache: true, text: "Вы обнаружили тайник." },
   metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
@@ -125,7 +70,7 @@ let worldMapOpen = false;
 let questJournal;
 
 function currentHub(region = state.region) {
-  return HUBS[regions[region]?.hub] ?? HUBS.camp;
+  return hubForRegion(region);
 }
 
 function hubSpots() {
@@ -727,13 +672,6 @@ function select(value) {
   }
 }
 
-function visitSettlement(id) {
-  if (state.view !== "location-map" || !Object.hasOwn(SETTLEMENTS, id)) return;
-  state.view = "settlement";
-  state.selected = id;
-  state.campSection = null;
-}
-
 const actions = {
   select,
   move: moveTo,
@@ -766,7 +704,7 @@ const actions = {
     state.view = "location-map";
     state.selected = hasLens() && !state.hookCrafted ? "quarry" : state.region;
   },
-  visitSettlement,
+  visitSettlement: id => visitSettlement(state, id),
   enter: startExpedition,
   return: finishExpedition,
   camp: () => {
@@ -927,106 +865,13 @@ function describeMap() {
   return { label: current ? "Вы здесь" : "Точка маршрута", title: point.name, text, rows, buttons, directions };
 }
 
-function describeCamp() {
-  const hub = currentHub();
-  const village = hub.id === "village";
-  const section = state.campSection;
-  const title = hub.sections[section];
-  if (section === "fire") {
-    if (village) {
-      const quest = describeQuests().find(quest => quest.id === "supplies");
-      return {
-        title,
-        text: "Отдых восстановит здоровье, свет и запас сил.",
-        rows: [],
-        buttons: [button("Отдохнуть", "rest", { primary: true, disabled: !needsHubRest() })],
-        afterActions: `<section class="village-quest">
-          <h4>${quest.title}</h4><p class="quest-status${quest.done ? " completed" : ""}">${quest.status}</p>
-          <p>${quest.text}</p>
-        </section>`
-      };
-    }
-    return {
-      title,
-      text: "Здесь пополняются здоровье, фонарь и запас сил.",
-      rows: [
-        ["Здоровье", `${state.health} / ${MAX_HEALTH}`],
-        ["Свет", `${state.light} / ${state.maxLight}`],
-        ["Запас сил", `${state.stamina} / ${MAX_STAMINA}`]
-      ],
-      buttons: []
-    };
-  }
-  if (section === "storage") {
-    return {
-      title,
-      text: "Здесь хранятся находки, доставленные из вылазок.",
-      rows: [
-        ["Металл на складе", state.metal],
-        ["Трос для крюка", state.storedRope ? "1" : state.hookCrafted ? "Использован" : "Нет"],
-        ["Первый ящик из леса", state.crateDelivered ? "Доставлен" : "Ожидается", state.crateDelivered ? "good" : ""],
-        ...(state.amulet ? [[AMULET_NAME, state.amulet === "equipped" ? "Экипирован" : "В кладовой", "good"]] : [])
-      ],
-      buttons: [renderEquipmentOptions(), village ? button("К ремесленнику", "hubSection", { value: "workshop" }) : ""]
-    };
-  }
-  if (section === "forge") {
-    return {
-      title,
-      text: state.bridgeRestored ? "Мост к Просеке открыт." : "Кузнец поможет восстановить мост к Просеке.",
-      rows: [],
-      buttons: []
-    };
-  }
-  const storage = village ? button("Кладовая", "hubSection", { value: "storage" }) : "";
-  if (section === "workshop" && state.hookCrafted) {
-    return {
-      title,
-      text: "Инструмент для вылазки можно выбрать в кладовой или на вкладке «Герой».",
-      rows: [["Крюк", "Собран", "good"]],
-      buttons: [storage]
-    };
-  }
-  if (section === "workshop" && state.storedRope) {
-    return {
-      title,
-      text: "Соберите крюк из троса, чтобы открыть короткий спуск из штольни к выходу.",
-      rows: [["Трос на складе", "1", "good"], ["Путь от штольни до выхода", "3 → 1 свет"]],
-      buttons: [button("Собрать крюк", "craft", { primary: true }), storage]
-    };
-  }
-  if (section === "workshop" && village) {
-    return {
-      title,
-      text: "Для сборки крюка понадобится трос из Нижней штольни.",
-      rows: [],
-      buttons: [storage]
-    };
-  }
-  const installed = hasLens();
-  const canUpgrade = state.recovered && state.metal >= UPGRADE_COST;
-  const install = installed ? "" : button("Установить линзу", "upgrade", { disabled: !canUpgrade, primary: true });
-  const effect = installed ? `Ёмкость · ${UPGRADED_LIGHT} ед. света` : `Ёмкость · ${BASE_LIGHT} → ${UPGRADED_LIGHT}`;
-  let text = installed
-    ? "За тросом отправляйтесь в нижнюю штольню Седого карьера. Полного фонаря хватит на дорогу туда, сбор и возвращение."
-    : canUpgrade ? "" : `Соберите металл в первой вылазке и принесите его ${hub.to}.`;
-  if (installed && state.storedRope) text = "Трос уже в кладовой. Соберите крюк у ремесленника.";
-  if (installed && state.hookCrafted) text = "Маслёнка пополняет фонарь на 2 света один раз за вылазку. Её можно взять в кладовой или на вкладке «Герой».";
-  return {
-    title,
-    feature: `<article class="camp-upgrade${installed ? " installed" : ""}">
-      <img src="assets/lantern-lens.png" alt="" width="90" height="90">
-      <div>
-        <h3>Линза фонаря</h3>
-        <p>${effect}</p>
-        <p class="upgrade-status">${installed ? "Установлена" : `Металл · ${state.metal} / ${UPGRADE_COST}`}</p>
-      </div>
-      ${install}
-    </article>`,
-    text,
-    rows: [],
-    buttons: []
-  };
+function describeCamp(hub) {
+  return describeHubSection(state, hub, {
+    needsRest: needsHubRest(),
+    suppliesQuest: () => describeQuests().find(quest => quest.id === "supplies"),
+    equipmentOptions: renderEquipmentOptions,
+    lensInstalled: hasLens()
+  });
 }
 
 function describeQuests() {
@@ -1092,20 +937,7 @@ function describeQuests() {
 
 function describeLocationMap() {
   const hub = currentHub();
-  if (Object.hasOwn(SETTLEMENTS, state.selected)) {
-    const settlement = SETTLEMENTS[state.selected];
-    return {
-      preview: state.selected,
-      settlement: true,
-      title: settlement.title,
-      text: settlement.text,
-      rows: [],
-      buttons: [
-        button("Войти в поселение", "visitSettlement", { primary: true, value: state.selected }),
-        button(`Назад ${hub.to}`, "camp")
-      ]
-    };
-  }
+  if (Object.hasOwn(SETTLEMENTS, state.selected)) return describeSettlementPreview(state.selected, hub);
   const region = regions[state.selected];
   const rows = [["Сбор", "+2 металла"], ["Бой", "+3 металла"]];
   if (state.selected === "quarry") {
@@ -1351,24 +1183,14 @@ function renderDetails() {
   }
 
   if (state.view === "settlement") {
-    const spot = SETTLEMENTS[state.selected].spots[state.campSection];
-    show(`${spot ? `<header class="details-heading">
-      <div class="details-title"><h3>${spot.title}</h3>
-        <button class="icon-button" type="button" data-close-camp aria-label="Закрыть панель действий">×</button>
-      </div>
-      <p class="description">Пока здесь нет доступных действий.</p>
-    </header>` : '<p class="description">Выберите место на сцене.</p>'}
-    <div class="camp-footer">${button(blackwood.name, "locationMap", { primary: true })}</div>`);
+    show(renderSettlementDetails(state, blackwood.name));
     return;
   }
 
   const inCamp = state.view === "camp";
   const campMap = inCamp && hub.id === "camp" ? button("На карту", "worldMap", { primary: true }) : "";
   if (inCamp && state.campSection === null) {
-    const prompt = needsHubRest() ? `${hub.restPlace} можно восстановить здоровье, свет и силы.`
-      : hub.id === "village" ? "Выберите здание." : "Выберите место на сцене.";
-    show(`<p class="description">${prompt}</p>
-      <div class="camp-footer">${result}${campMap}</div>`);
+    show(renderHubPrompt(hub, needsHubRest(), result, campMap));
     return;
   }
 
@@ -1376,23 +1198,10 @@ function renderDetails() {
   if (state.battle) details = describeBattle(state, routeToExit(), battleViewOptions());
   else if (guardsBlocking()) details = describeGuards();
   else if (cacheAwaitingChoice()) details = describeCache();
-  else if (inCamp) details = describeCamp();
+  else if (inCamp) details = describeCamp(hub);
   else if (state.view === "location-map") details = describeLocationMap();
   else details = describeMap();
-  if (inCamp && state.campSection === hub.bridgeSection &&
-      (hub.id === "village" || hasLens() || state.metal >= BRIDGE_COST || state.bridgeRestored)) {
-    if (state.crateDelivered) {
-      details.rows.push(["Сумеречный лес", "Патруль на мосту", "danger"]);
-    }
-    details.rows.push(state.bridgeRestored
-      ? ["Мост в Сумеречном лесу", "Восстановлен", "good"]
-      : ["Мост в Сумеречном лесу", "Опушка ↔ Просека"]);
-    if (!state.bridgeRestored) {
-      details.buttons.push(button("Восстановить мост", "bridge", {
-        detail: `−${BRIDGE_COST} металла`, disabled: state.metal < BRIDGE_COST
-      }));
-    }
-  }
+  if (inCamp) addHubBridgeDetails(details, state, hub, hasLens());
   if (state.equipment && (state.view === "location-map" || state.view === "region")) {
     details.rows.unshift(["Снаряжение", EQUIPMENT[state.equipment].name]);
   }
@@ -1707,56 +1516,30 @@ function renderScene() {
     : standaloneTags[scene] ?? "";
   renderCurrentMap(scene, battle ? null : map, hub);
   elements["map-plot"].hidden = ["camp", "combat", "settlement"].includes(scene);
-  elements["camp-spots"].hidden = scene !== "camp" || hub.id !== "camp";
-  elements["village-spots"].hidden = scene !== "camp" || hub.id !== "village";
   elements["regional-world-map"].hidden = scene !== "location-map";
-  elements["village-region-name"].textContent = blackwood.name;
-  elements["settlement-spots"].hidden = scene !== "settlement";
-  if (scene === "camp") renderHubSpots();
-  if (scene === "settlement") renderSettlementSpots();
+  renderSettlementScene(elements, scene, hub, state, blackwood.name);
+  if (scene === "camp") renderCurrentHubSpots();
   renderCombatEncounter(elements.encounter, battle);
   drawCurrentMapRoutes();
   if (changedScreen) window.scrollTo(0, 0);
 }
 
-function renderHubSpots() {
-  const spots = hubSpots();
-  spots.dataset.upgraded = hasLens();
-  const lightHint = spots.querySelector('[data-rest-hint="light"]');
-  lightHint.hidden = !needsLightRefill();
-  lightHint.classList.toggle("low", isLightLow());
-  const staminaHint = spots.querySelector('[data-rest-hint="stamina"]');
-  staminaHint.hidden = !needsStaminaRest();
-  staminaHint.classList.toggle("low", isStaminaCritical());
-  for (const hotspot of spots.querySelectorAll("[data-camp-section]")) {
-    hotspot.setAttribute("aria-pressed", hotspot.dataset.campSection === hubSpotSection());
-  }
-}
-
-function renderSettlementSpots() {
-  const layer = elements["settlement-spots"];
-  if (layer.dataset.settlement !== state.selected) {
-    const settlement = SETTLEMENTS[state.selected];
-    layer.dataset.settlement = state.selected;
-    layer.setAttribute("aria-label", settlement.title);
-    layer.innerHTML = Object.entries(settlement.spots).map(([id, spot]) => `
-      <div class="camp-hotspot" style="--spot-x:${spot.x}%;--spot-y:${spot.y}%;--spot-area:polygon(${spot.area})">
-        <span class="village-spot-highlight" aria-hidden="true"></span>
-        <span class="camp-spot-area" aria-hidden="true"></span>
-        <button class="camp-spot settlement-spot" type="button" data-camp-section="${id}" aria-controls="details">${spot.title}</button>
-      </div>`).join("");
-  }
-  for (const spot of layer.querySelectorAll("button")) {
-    spot.setAttribute("aria-pressed", spot.dataset.campSection === state.campSection);
-  }
+function renderCurrentHubSpots() {
+  renderHubSpots(hubSpots(), hubSpotSection(), {
+    upgraded: hasLens(),
+    needsLight: needsLightRefill(),
+    lightLow: isLightLow(),
+    needsStamina: needsStaminaRest(),
+    staminaCritical: isStaminaCritical()
+  });
 }
 
 function closeCampSection() {
   if (state.campSection === null) return;
   state.campSection = null;
   saveProgress();
-  if (state.view === "settlement") renderSettlementSpots();
-  else renderHubSpots();
+  if (state.view === "settlement") renderSettlementSpots(elements["settlement-spots"], state);
+  else renderCurrentHubSpots();
   renderDetails();
   renderQuestHints();
   elements["details-body"].scrollTop = 0;
