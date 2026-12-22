@@ -60,8 +60,38 @@ function hubForRegion(region) {
 }
 
 function visitSettlement(game, id) {
-  if (game.view !== "location-map" || !Object.hasOwn(SETTLEMENTS, id)) return;
+  if (game.view !== "location-map" || !Object.hasOwn(SETTLEMENTS, id)) return false;
   game.view = "settlement";
   game.selected = id;
   game.campSection = null;
+}
+
+function isRegionalDestination(id) {
+  return Object.hasOwn(regions, id) || Object.hasOwn(SETTLEMENTS, id);
+}
+
+function hubSpotSection(game, section = game.campSection) {
+  return hubForRegion(game.region).id === "village" && section === "storage" ? "workshop" : section;
+}
+
+function openHubSection(game, section) {
+  if (game.view !== "camp" || !Object.hasOwn(hubForRegion(game.region).sections, section)) return false;
+  game.campSection = section;
+}
+
+function toggleHubSpot(game, section) {
+  if (game.view !== "camp" && game.view !== "settlement") return false;
+  if (section == null || section === game.campSection) {
+    if (game.campSection === null) return false;
+    game.campSection = null;
+    return { captureCamp: false, closedHubSection: true };
+  }
+
+  const hub = hubForRegion(game.region);
+  const sections = game.view === "camp" ? hub.sections : SETTLEMENTS[game.selected]?.spots;
+  if (!sections || !Object.hasOwn(sections, section)) return false;
+  game.campSection = section;
+  const atCampfire = game.view === "camp" && hub.id === "camp" && section === "fire";
+  if (atCampfire) restAtHub(game);
+  return { captureCamp: atCampfire };
 }
