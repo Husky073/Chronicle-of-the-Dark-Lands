@@ -208,7 +208,6 @@ test("UI-01 a bridge patrol still uses the regular opponent card", async ({ page
 test.describe("UI-01 visual baselines", () => {
   test.skip(process.env.CHRONICLE_QUARRY_VISUALS !== "1", "Эталоны включаются после визуальной приёмки UI-01");
   test.use({ deviceScaleFactor: 1, locale: "ru-RU", reducedMotion: "reduce" });
-  const options = { animations: "disabled", threshold: 0.1, maxDiffPixels: 0 };
   const initial = [
     ["turn", ".quarry-turn"],
     ["character", ".quarry-character"],
@@ -217,6 +216,8 @@ test.describe("UI-01 visual baselines", () => {
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const size = `${viewport.width}x${viewport.height}`;
+    // Chromium can vary a few antialiased pixels on the mobile panels' clipped edges.
+    const options = { animations: "disabled", threshold: 0.1, maxDiffPixels: viewport.width === 390 ? 8 : 0 };
     for (const [name, selector] of initial) {
       test(`UI-01 ${name} ${size}`, async ({ page }) => {
         await page.setViewportSize(viewport);

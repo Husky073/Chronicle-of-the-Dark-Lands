@@ -65,7 +65,7 @@ CHRONICLE_QUARRY_VISUALS=1 npx playwright test e2e/quarry-ui.spec.cjs --project=
 CHRONICLE_QUARRY_VISUALS=1 npx playwright test e2e/quarry-ui.spec.cjs --project=chromium --repeat-each=3 --update-snapshots=none
 ```
 
-Перед коммитом просмотрите ожидаемые и фактические кадры в отчёте Playwright и добавьте только согласованные PNG.
+Для первого набора после приёмки запустите тот же файл с `CHRONICLE_QUARRY_VISUALS=1` и `--update-snapshots=missing` в окружении CI. Перед коммитом просмотрите кадры и добавьте только согласованные PNG. Сравнение допускает до восьми отличающихся пикселей на мобильных скошенных краях.
 
 ## Как пройти
 
