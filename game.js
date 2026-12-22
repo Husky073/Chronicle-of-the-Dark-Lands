@@ -2477,13 +2477,61 @@ elements["journal-panel"].addEventListener("click", event => {
   if (wasFocused) elements["quest-list"].querySelector(`[data-track-quest="${id}"]`)?.focus({ preventScroll: true });
 });
 
-function performAction(action, value) {
-  if (pendingExpeditionEvent() || (isQuarryBattle() && action === "worldMap")) return false;
+let quarryAnimationPlaying = false;
+
+function quarryFigureMotion(figure, x, y, duration, delay = 0) {
+  const poses = figure.animate([
+    { objectPosition: "0% 50%", offset: 0, easing: "steps(1, end)" },
+    { objectPosition: "50% 50%", offset: .24, easing: "steps(1, end)" },
+    { objectPosition: "100% 50%", offset: .52, easing: "steps(1, end)" },
+    { objectPosition: "50% 50%", offset: .77, easing: "steps(1, end)" },
+    { objectPosition: "0% 50%", offset: 1 }
+  ], { duration, delay });
+  const movement = figure.animate([
+    { translate: "0px 0px", offset: 0 },
+    { translate: `${-x * .24}px ${-y * .24}px`, offset: .24 },
+    { translate: `${x}px ${y}px`, offset: .52 },
+    { translate: "0px 0px", offset: 1 }
+  ], { duration, delay });
+  return [poses.finished, movement.finished];
+}
+
+async function playQuarryStrike(parry) {
+  const hero = elements["quarry-hero"];
+  const guard = elements["quarry-guard"];
+  if (!hero.naturalWidth || !guard.naturalWidth || typeof hero.animate !== "function" ||
+      document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const heroRect = hero.getBoundingClientRect();
+  const guardRect = guard.getBoundingClientRect();
+  const x = guardRect.left + guardRect.width * .5 - heroRect.left - heroRect.width * .5;
+  const y = guardRect.top + guardRect.height * .9 - heroRect.top - heroRect.height * .9;
+  const distance = Math.hypot(x, y);
+  const reach = distance ? Math.min(.23, 28 / distance) : 0;
+  const screen = elements["quarry-combat"];
+  quarryAnimationPlaying = true;
+  screen.setAttribute("aria-busy", "true");
+  try {
+    const motion = quarryFigureMotion(hero, x * reach, y * reach, 550);
+    if (parry) motion.push(...quarryFigureMotion(guard, x * reach * .36, y * reach * .36, 405, 95));
+    await Promise.allSettled(motion);
+  } finally {
+    quarryAnimationPlaying = false;
+    screen.removeAttribute("aria-busy");
+  }
+}
+
+async function performAction(action, value) {
+  if (quarryAnimationPlaying || pendingExpeditionEvent() || (isQuarryBattle() && action === "worldMap")) return false;
   if (action === "worldMap" && state.view !== "prologue") {
     render({ showWorldMap: true });
   } else if (Object.hasOwn(actions, action)) {
+    const strikeBattle = action === "strike" && isQuarryBattle() ? state.battle : null;
+    const strikes = strikeBattle?.swordStrikes;
+    const parry = strikeBattle?.intent === "guard";
     actions[action](value);
     saveProgress(true);
+    if (strikeBattle && strikeBattle.swordStrikes > strikes) await playQuarryStrike(parry);
     const changingEquipment = action === "equip" || action === "equipAmulet";
     render(changingEquipment ? { showHero: heroOpen, showWorldMap: worldMapOpen } : undefined);
   } else return false;
@@ -2539,17 +2587,17 @@ function showDepartureWarning() {
   return true;
 }
 
-elements["departure-dialog"].addEventListener("submit", event => {
+elements["departure-dialog"].addEventListener("submit", async event => {
   event.preventDefault();
   const action = event.submitter?.value;
   event.currentTarget.close();
   if (state.view !== "location-map" || (action !== "camp" && action !== "enter")) return;
-  performAction(action);
+  if (!await performAction(action)) return;
   const next = action === "camp" ? elements["nav-camp"] : elements["details-body"].querySelector(".action.primary:enabled");
   next?.focus({ preventScroll: true });
 });
 
-document.addEventListener("click", event => {
+document.addEventListener("click", async event => {
   const target = event.target.closest("button[data-action]");
   if (!target || target.disabled) return;
   const { action, value } = target.dataset;
@@ -2558,7 +2606,7 @@ document.addEventListener("click", event => {
   const choosingRoute = action === "select" && elements.details.contains(target);
   const quarryWasOpen = !elements["quarry-combat"].hidden;
   const leavingSettlement = state.view === "settlement" && action === "locationMap";
-  if (!performAction(action, value)) return;
+  if (!await performAction(action, value)) return;
   if (wasFocused && action === "visitSettlement" && state.view === "settlement") {
     elements["settlement-spots"].querySelector("button")?.focus({ preventScroll: true });
     return;
