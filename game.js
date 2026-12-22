@@ -2,6 +2,7 @@
 
 const gameSession = createGameSession();
 const uiState = createUIState();
+const progress = createProgressSession(createProgressStorage());
 
 function currentHub(region = gameSession.run.region) {
   return hubForRegion(region);
@@ -9,10 +10,6 @@ function currentHub(region = gameSession.run.region) {
 
 function hubSpots() {
   return elements[currentHub().id + "-spots"];
-}
-
-function log(message) {
-  gameSession.run.lastResult = message;
 }
 
 function isLightLow() {
@@ -429,7 +426,7 @@ function render(options) {
   renderDetails();
   renderObjective(elements.objective, describeObjective(state));
   renderQuestJournal();
-  renderProgressButton(progressMode);
+  renderProgressButton(progress.mode);
   const latest = pendingExpeditionEvent(state) ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
   if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
   renderExpeditionEvent();
@@ -475,7 +472,7 @@ async function performAction(type, value) {
   const result = executeCommand(state, { type, value });
   if (!result.ok) return false;
   if (result.nextRun) gameSession.replaceRun(result.nextRun);
-  saveProgress(result.captureCamp ?? true);
+  progress.save(gameSession.run, result.captureCamp ?? true);
   if (result.quarryStrike) await playQuarryStrike(elements, uiState, result.parry);
   if (result.closedHubSection) renderClosedHubSection();
   else {
@@ -493,12 +490,35 @@ function renderExpeditionEvent() {
 function confirmExpeditionEvent() {
   if (!executeCommand(gameSession.run, { type: "acknowledgeEvent" }).ok) return;
   elements["expedition-event-dialog"].close();
-  saveProgress();
+  progress.save(gameSession.run);
   renderDetails();
   renderQuestHints();
   const body = elements["details-body"];
   const next = body.querySelector(".action.primary:enabled") ?? body.querySelector(".action:enabled");
   next?.focus({ preventScroll: true });
+}
+
+function openProgressMenu() {
+  const game = gameSession.run;
+  renderProgressDialog({
+    mode: progress.mode, checkpointLabel: progress.checkpointLabel, checkpoints: DEVELOPER_CHECKPOINTS,
+    game, healthMin: currentMap(game) ? 1 : 0, warning: progress.warning
+  });
+}
+
+function showProgressRun(game) {
+  if (!game) return false;
+  gameSession.replaceRun(game);
+  render();
+  return true;
+}
+
+function applyDeveloperValues(values) {
+  Object.assign(gameSession.run, values);
+  gameSession.run.lastResult = "Ресурсы обновлены в режиме разработчика.";
+  progress.save(gameSession.run);
+  render();
+  updateSaveStatus(progress.warning, "Значения сохранены для режима разработчика.");
 }
 
 bindHeroControls(elements, {
@@ -519,6 +539,17 @@ bindActionControls(elements, {
 });
 bindFullscreenControl(elements);
 
-initializeProgress();
+bindProgressControls({
+  openMenu: openProgressMenu,
+  readMode: () => progress.mode,
+  switchMode: mode => {
+    if (showProgressRun(progress.switchMode(mode, gameSession.run))) openProgressMenu();
+  },
+  loadCheckpoint: key => showProgressRun(progress.loadCheckpoint(key)),
+  applyValues: applyDeveloperValues,
+  restart: () => showProgressRun(progress.restart())
+});
+
+gameSession.replaceRun(progress.restoreRun());
 new ResizeObserver(drawCurrentMapRoutes).observe(elements["map-plot"]);
 render();

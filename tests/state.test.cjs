@@ -9,7 +9,7 @@ const { createContext, runInContext } = require("node:vm");
 const context = createContext();
 for (const file of [
   "src/core/state.js", "src/ui/state.js", "src/combat/quarry-board.js", "src/combat/rules.js",
-  "src/combat/battle.js", "progress.js"
+  "src/combat/battle.js", "src/persistence/save.js"
 ]) {
   runInContext(readFileSync(path.join(__dirname, "..", file), "utf8"), context, { filename: file });
 }

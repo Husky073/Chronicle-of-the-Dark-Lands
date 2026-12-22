@@ -1,0 +1,27 @@
+"use strict";
+
+const PROGRESS_KEY = "chronicle-of-the-dark-lands.v1";
+
+function createProgressStorage(getStorage = () => localStorage) {
+  const lastWrittenSave = { player: null, developer: null };
+
+  return {
+    readSlot(mode) {
+      const raw = getStorage().getItem(PROGRESS_KEY + "." + mode);
+      lastWrittenSave[mode] = raw;
+      return raw;
+    },
+    readMode() {
+      return getStorage().getItem(PROGRESS_KEY + ".mode");
+    },
+    writeSlot(mode, serialized) {
+      const storage = getStorage();
+      const key = PROGRESS_KEY + "." + mode;
+      if (storage.getItem(key) !== lastWrittenSave[mode]) return false;
+      storage.setItem(key, serialized);
+      lastWrittenSave[mode] = serialized;
+      storage.setItem(PROGRESS_KEY + ".mode", mode);
+      return true;
+    }
+  };
+}
