@@ -12,12 +12,6 @@ const DEVELOPER_CHECKPOINTS = {
   quarryFight: "Седой карьер перед боем"
 };
 
-const progressUI = Object.fromEntries([
-  "progress-button", "progress-dialog", "progress-close", "mode-player", "mode-developer",
-  "save-status", "checkpoint-form", "checkpoint-select", "checkpoint-load", "developer-form",
-  "progress-reset"
-].map(id => [id, document.getElementById(id)]));
-
 const progressSlots = { player: null, developer: null };
 const lastWrittenSave = { player: null, developer: null };
 let progressMode = "player";
@@ -196,50 +190,13 @@ function makeDeveloperCheckpoint(key) {
   return checkpoints[key];
 }
 
-function renderProgressButton() {
-  const developer = progressMode === "developer";
-  const button = progressUI["progress-button"];
-  button.textContent = developer ? "DEV" : "↺";
-  button.classList.toggle("developer", developer);
-  button.setAttribute("aria-label", "Прогресс и контрольные точки. Режим " + (developer ? "разработчика" : "игрока"));
-}
-
-function updateSaveStatus(message = "") {
-  const status = progressUI["save-status"];
-  status.dataset.warning = Boolean(storageWarning);
-  status.textContent = storageWarning || message || "Автосохранение включено. У каждого режима своё прохождение.";
-}
-
-function renderProgressMenu(message) {
-  const developer = progressMode === "developer";
-  progressUI["mode-player"].setAttribute("aria-pressed", !developer);
-  progressUI["mode-developer"].setAttribute("aria-pressed", developer);
-
-  const select = progressUI["checkpoint-select"];
+function openProgressMenu() {
   const checkpoint = progressSlots[progressMode].checkpoint;
-  const options = [];
-  if (checkpoint) {
-    const label = checkpoint.label === "Последний лагерь" ? currentHub(checkpoint.game.region).title : checkpoint.label;
-    options.push(new Option(label, "latest"));
-  }
-  if (developer) {
-    for (const [key, label] of Object.entries(DEVELOPER_CHECKPOINTS)) options.push(new Option(label, key));
-  }
-  select.replaceChildren(...(options.length ? options : [new Option("Появится после завершения пролога", "")]));
-  select.disabled = !options.length;
-  progressUI["checkpoint-load"].disabled = !options.length;
-
-  const resources = progressUI["developer-form"];
-  resources.hidden = !developer;
-  if (developer) {
-    for (const field of EDITABLE_RESOURCES) resources.elements.namedItem(field).value = state[field];
-    resources.elements.namedItem("light").max = state.maxLight;
-    resources.elements.namedItem("health").min = currentMap() ? 1 : 0;
-    resources.elements.namedItem("stamina").max = MAX_STAMINA;
-    resources.elements.namedItem("metal").max = Math.max(9999, state.metal);
-    resources.elements.namedItem("cargo").max = Math.max(9999, state.cargo);
-  }
-  updateSaveStatus(message);
+  const checkpointLabel = checkpoint?.label === "Последний лагерь" ? currentHub(checkpoint.game.region).title : checkpoint?.label;
+  renderProgressDialog({
+    mode: progressMode, checkpointLabel, checkpoints: DEVELOPER_CHECKPOINTS, game: state,
+    healthMin: currentMap() ? 1 : 0, fields: EDITABLE_RESOURCES, warning: storageWarning
+  });
 }
 
 function switchProgressMode(mode) {
@@ -254,7 +211,7 @@ function switchProgressMode(mode) {
   state = restoreGame(progressSlots[mode].current);
   saveProgress();
   render();
-  renderProgressMenu();
+  openProgressMenu();
 }
 
 function loadCheckpoint(event) {
@@ -285,7 +242,7 @@ function applyDeveloperValues(event) {
   log("Ресурсы обновлены в режиме разработчика.");
   saveProgress();
   render();
-  updateSaveStatus("Значения сохранены для режима разработчика.");
+  updateSaveStatus(storageWarning, "Значения сохранены для режима разработчика.");
 }
 
 function restartProgress() {
@@ -308,15 +265,8 @@ function initializeProgress() {
   }
   state = restoreGame(progressSlots[progressMode].current);
 
-  const dialog = progressUI["progress-dialog"];
-  progressUI["progress-button"].addEventListener("click", () => {
-    renderProgressMenu();
-    dialog.showModal();
+  bindProgressControls({
+    openMenu: openProgressMenu, switchMode: switchProgressMode, loadCheckpoint,
+    applyValues: applyDeveloperValues, restart: restartProgress
   });
-  progressUI["progress-close"].addEventListener("click", () => dialog.close());
-  progressUI["mode-player"].addEventListener("click", () => switchProgressMode("player"));
-  progressUI["mode-developer"].addEventListener("click", () => switchProgressMode("developer"));
-  progressUI["checkpoint-form"].addEventListener("submit", loadCheckpoint);
-  progressUI["developer-form"].addEventListener("submit", applyDeveloperValues);
-  progressUI["progress-reset"].addEventListener("click", restartProgress);
 }
