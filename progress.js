@@ -99,19 +99,20 @@ function restoreGame(snapshot) {
   if (game.view !== "region" || !Object.hasOwn(ENEMY_INTENTS, intent) ||
       !Number.isInteger(health) || health < 1 || health > ENEMY_HEALTH ||
       !Number.isSafeInteger(swordStrikes) || swordStrikes < 0) return null;
+  let battle;
   if (roadGuards === true) {
     if (crossing || !game.expedition.returnChecked) return null;
-    game.battle = { name: ROAD_GUARDS, health, intent, swordStrikes, roadGuards: true };
+    battle = { name: ROAD_GUARDS, health, intent, swordStrikes, roadGuards: true };
   } else if (crossing) {
     if (map !== regions.forest || game.point !== "resource" || crossing !== map.exit ||
         (game.crateLocation !== "carried" && game.cargo <= 0)) return null;
-    game.battle = { name: "Патруль у моста", health, intent, crossing, swordStrikes };
+    battle = { name: BRIDGE_PATROL_NAME, health, intent, crossing, swordStrikes };
   } else {
     const enemy = eventAt(game, game.point)?.enemy;
     if (!enemy || !Object.hasOwn(map.points, from)) return null;
-    game.battle = { name: enemy, health, intent, from, swordStrikes };
+    battle = { name: enemy, health, intent, from, swordStrikes };
   }
-  if (isQuarryBattle(game)) restoreQuarryPositions(game.battle, snapshot.battle);
+  setBattleState(game, battle, snapshot.battle);
   return game;
 }
 

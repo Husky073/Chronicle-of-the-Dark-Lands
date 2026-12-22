@@ -1,6 +1,5 @@
 "use strict";
 
-const QUARRY_ATTACK_RANGE = 3;
 const QUARRY_ART_WIDTH = 1672;
 const QUARRY_ART_HEIGHT = 941;
 const QUARRY_START = { heroHex: "floor:4,6", enemyHex: "floor:6,4" };
@@ -90,26 +89,6 @@ const QUARRY_HEXES = [
 ];
 const QUARRY_HEX_BY_ID = new Map(QUARRY_HEXES.map(hex => [hex.id, hex]));
 
-function isQuarryBattle(game) {
-  return game.view === "region" && game.region === "quarry" && Boolean(game.battle);
-}
-
-function savedQuarryHex(id) {
-  // Older battles stored numeric positions on a five-by-five board.
-  if (!Number.isInteger(id) || id < 0 || id >= 25 || id === 0 || id === 5) return id;
-  // Move cells that would now land on a cliff or rubble to nearby clear ground.
-  const moved = { 4: "floor:6,3", 9: "floor:8,6" };
-  return moved[id] ?? `floor:${3 + id % 5},${4 + Math.floor(id / 5)}`;
-}
-
-function restoreQuarryPositions(battle, { heroHex, enemyHex }) {
-  const hero = savedQuarryHex(heroHex);
-  const enemy = savedQuarryHex(enemyHex);
-  const valid = QUARRY_HEX_BY_ID.has(hero) && QUARRY_HEX_BY_ID.has(enemy) && hero !== enemy;
-  battle.heroHex = valid ? hero : QUARRY_START.heroHex;
-  battle.enemyHex = valid ? enemy : QUARRY_START.enemyHex;
-}
-
 function quarryDistance(a, b) {
   const q = a.q - b.q;
   const r = a.r - b.r;
@@ -158,24 +137,4 @@ function quarryLine(from, to, range) {
     line.push(hex.id);
   }
   return line;
-}
-
-function quarryThreat(battle) {
-  return battle.intent === "attack" ? quarryLine(battle.enemyHex, battle.heroHex, QUARRY_ATTACK_RANGE) : [];
-}
-
-function quarryEnemyStep(battle) {
-  const { heroHex, enemyHex } = battle;
-  const hero = QUARRY_HEX_BY_ID.get(heroHex);
-  const queue = [{ id: enemyHex, first: enemyHex }];
-  const visited = new Set([enemyHex]);
-  for (const { id, first } of queue) {
-    if (quarryAdjacent(QUARRY_HEX_BY_ID.get(id), hero)) return first;
-    for (const next of quarryNeighbors(id)) {
-      if (visited.has(next)) continue;
-      visited.add(next);
-      queue.push({ id: next, first: id === enemyHex ? next : first });
-    }
-  }
-  return enemyHex;
 }

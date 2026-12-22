@@ -55,7 +55,7 @@ function enterHub(game, message) {
   game.view = "camp";
   game.campSection = null;
   game.point = null;
-  game.battle = null;
+  endBattle(game);
   game.cargo = 0;
   game.crateLocation = null;
   game.carriedRope = false;
@@ -103,8 +103,7 @@ function failTrip(game, reason) {
 }
 
 function fightTurn(game, action, destination, random = Math.random) {
-  const battle = game.battle;
-  const turn = resolveCombatTurn(game, action, destination);
+  const turn = advanceBattle(game, action, destination);
   if (!turn) return;
   if (turn.outcome === "defeat") {
     return failTrip(game, "Вы потеряли сознание в бою.");
@@ -114,8 +113,7 @@ function fightTurn(game, action, destination, random = Math.random) {
     return;
   }
 
-  const { amuletResult } = turn;
-  game.battle = null;
+  const { amuletResult, battle } = turn;
   if (battle.crossing) {
     game.resolved.add(BRIDGE_PATROL);
     game.selected = battle.crossing;
@@ -138,7 +136,7 @@ function withdraw(game, random = Math.random) {
     return;
   }
   if (game.battle.crossing) {
-    game.battle = null;
+    endBattle(game);
     game.selected = game.point;
     game.lastResult = "Вы отошли от моста на Просеку. Патруль остался на месте.";
     return;
@@ -146,6 +144,6 @@ function withdraw(game, random = Math.random) {
   const back = game.battle.from;
   const edge = links(game, game.point).find(path => path.to === back);
   if (!edge || game.light < edge.light) return;
-  game.battle = null;
+  endBattle(game);
   return moveTo(game, back, "", random);
 }

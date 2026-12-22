@@ -1,6 +1,7 @@
 "use strict";
 
 const BRIDGE_PATROL = "bridgePatrol";
+const BRIDGE_PATROL_NAME = "Патруль у моста";
 const OIL_LIGHT = 2;
 
 function currentMap(game) {
@@ -49,7 +50,7 @@ function moveTo(game, to, previousResult = "", random = Math.random) {
   const edge = links(game, game.point, map).find(path => path.to === to);
   if (!edge || game.light < edge.light || routeBlocked(game, edge.kind)) return;
   if (isLoadedBridgeReturn(game, edge) && bridgePatrolWaiting(game)) {
-    game.battle = { name: "Патруль у моста", health: ENEMY_HEALTH, intent: "guard", crossing: to, swordStrikes: 0 };
+    beginBattle(game, { name: BRIDGE_PATROL_NAME, intent: "guard", crossing: to });
     game.expedition.seenEvent = true;
     game.lastResult = "Патруль преградил обратный путь с добычей. Свет за переход спишется после боя.";
     return;

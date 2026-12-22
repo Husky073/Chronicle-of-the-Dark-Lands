@@ -1,13 +1,23 @@
 "use strict";
 
+function combatActionDetail(action, status) {
+  if (action === "rest") return status.allowed ? `Силы +${status.recovered}` : "Полный запас";
+  if (!status.inRange) {
+    if (action === "strike" && status.range === 1) return "Подойдите вплотную";
+    return `Нужна прямая видимость, дальность — ${status.range} кл.`;
+  }
+  const range = status.range === null ? "" : ` · Дальность ${status.range} кл.`;
+  return `Урон ${status.damage} · Силы −${status.cost}${range}`;
+}
+
 function describeBattle(game, route, { retreat, guardDetour }) {
   const { battle } = game;
   const patrol = Boolean(battle.crossing);
   const guarding = battle.intent === "guard";
-  const amplified = isAmuletStrike(game);
-  const strike = damageToEnemy(battle, STRIKE_DAMAGE, amplified);
-  const amuletStatus = amplified ? "Следующий удар мечом ×2" : battle.swordStrikes === 0 ? "Сработает на втором ударе" : "Уже сработал в этом бою";
-  const flare = damageToEnemy(battle, FLARE_DAMAGE);
+  const strike = combatActionStatus(game, "strike");
+  const flare = combatActionStatus(game, "flare");
+  const rest = combatActionStatus(game, "rest");
+  const amuletStatus = strike.amplified ? "Следующий удар мечом ×2" : battle.swordStrikes === 0 ? "Сработает на втором ударе" : "Уже сработал в этом бою";
   return {
     label: "Пошаговый бой",
     title: "Ваш ход",
@@ -16,19 +26,18 @@ function describeBattle(game, route, { retreat, guardDetour }) {
       : "Если противник выживет, он ударит в ответ. Вспышка фонаря сорвёт атаку.",
     rows: [
       ["Запас сил", `${game.stamina} / ${MAX_STAMINA}`],
-      ...(game.amulet === "equipped" ? [["Амулет", amuletStatus, amplified ? "good" : ""]] : []),
+      ...(game.amulet === "equipped" ? [["Амулет", amuletStatus, strike.amplified ? "good" : ""]] : []),
       ["До выхода", lightAmount(route.light), game.light < route.light ? "danger" : ""]
     ],
     buttons: [
-      button(amplified ? "Ударить с амулетом" : "Ударить", "strike", {
-        detail: `Урон ${strike} · Силы −${STRIKE_STAMINA}`, primary: true, disabled: game.stamina < STRIKE_STAMINA
+      button(strike.amplified ? "Ударить с амулетом" : "Ударить", "strike", {
+        detail: combatActionDetail("strike", strike), primary: true, disabled: !strike.allowed
       }),
       button("Ослепить фонарём", "flare", {
-        detail: `Урон ${flare} · Силы −${FLARE_STAMINA}`, disabled: game.stamina < FLARE_STAMINA
+        detail: combatActionDetail("flare", flare), disabled: !flare.allowed
       }),
       button("Перевести дух", "recoverStamina", {
-        detail: game.stamina === MAX_STAMINA ? "Полный запас" : `Силы +${Math.min(REST_STAMINA, MAX_STAMINA - game.stamina)}`,
-        disabled: game.stamina === MAX_STAMINA
+        detail: combatActionDetail("rest", rest), disabled: !rest.allowed
       }),
       battle.roadGuards ? button("Обойти стражу", "withdraw", {
         detail: `Свет −${guardDetour.light}`, disabled: !guardDetour.allowed
@@ -96,9 +105,7 @@ function renderQuarryCombat(elements, game, { retreat, guardDetour, oilAction })
   const hero = QUARRY_HEX_BY_ID.get(battle.heroHex);
   const guard = QUARRY_HEX_BY_ID.get(battle.enemyHex);
   const threat = quarryThreat(battle);
-  const steps = quarryNeighbors(hero.id).filter(id => id !== guard.id);
-  const canStrike = quarryAdjacent(hero, guard);
-  const flareInRange = quarryLine(hero.id, guard.id, QUARRY_ATTACK_RANGE).includes(guard.id);
+  const steps = quarryStepTargets(battle);
   const grid = elements["quarry-hexes"];
   grid.innerHTML = QUARRY_HEXES.map(hex => {
     const dangerous = threat.includes(hex.id);
@@ -127,8 +134,9 @@ function renderQuarryCombat(elements, game, { retreat, guardDetour, oilAction })
     elements["quarry-swing"].style.cssText = `${quarryPosition(arrow)};--angle:${angle}deg`;
   }
 
-  const amplified = isAmuletStrike(game);
-  const rest = Math.min(REST_STAMINA, MAX_STAMINA - game.stamina);
+  const strike = combatActionStatus(game, "strike");
+  const flare = combatActionStatus(game, "flare");
+  const rest = combatActionStatus(game, "rest");
   const leaveText = battle.roadGuards ? `Обойти стражу · −${guardDetour.light} свет` : retreat
     ? `Отступить · −${retreat.light} свет` : "Отступить";
   const canLeave = battle.roadGuards ? guardDetour.allowed : retreat && game.light >= retreat.light;
@@ -147,12 +155,9 @@ function renderQuarryCombat(elements, game, { retreat, guardDetour, oilAction })
     ${quarryMeter("health", "ХП", game.health, MAX_HEALTH)}
     ${quarryMeter("stamina", "Запас сил", game.stamina, MAX_STAMINA)}`;
   elements["quarry-actions"].innerHTML = `
-    ${quarryAction("Удар", "strike", "strike", canStrike ?
-      `Урон ${damageToEnemy(battle, STRIKE_DAMAGE, amplified)} · Силы −${STRIKE_STAMINA}` : "Подойдите вплотную", !canStrike || game.stamina < STRIKE_STAMINA)}
-    ${quarryAction("Вспышка", "flare", "flare", flareInRange ?
-      `Урон ${damageToEnemy(battle, FLARE_DAMAGE)} · Силы −${FLARE_STAMINA}` : "Нужна прямая видимость в пределах 3 клеток",
-      !flareInRange || game.stamina < FLARE_STAMINA)}
-    ${quarryAction("Перевести дух", "recoverStamina", "rest", rest ? `Силы +${rest}` : "Полный запас", !rest)}`;
+    ${quarryAction("Удар", "strike", "strike", combatActionDetail("strike", strike), !strike.allowed)}
+    ${quarryAction("Вспышка", "flare", "flare", combatActionDetail("flare", flare), !flare.allowed)}
+    ${quarryAction("Перевести дух", "recoverStamina", "rest", combatActionDetail("rest", rest), !rest.allowed)}`;
   const status = elements["quarry-status"];
   status.innerHTML = `
     <p class="quarry-intent" data-intent="${battle.intent}">${enemyIntent}</p>
