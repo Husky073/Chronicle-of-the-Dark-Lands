@@ -23,7 +23,9 @@ jobs:
 
   chromium:
     name: Chromium tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      CHRONICLE_QUARRY_VISUALS: ${{ vars.CHRONICLE_QUARRY_VISUALS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,7 +35,12 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=chromium
+      - name: Install fonts for UI screenshots
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-liberation
+          fc-match Georgia
+      - run: npx playwright test --project=chromium --update-snapshots=none
       - name: Upload browser report, screenshots and traces
         if: failure()
         uses: actions/upload-artifact@v4
