@@ -30,7 +30,9 @@ async function stableFrame(page) {
     await document.fonts.ready;
     const selectors = [
       [".quarry-order", "::before"], [".quarry-character", "::before"],
-      ["#quarry-actions", "::before"], [".quarry-map", null], [".quarry-art", null]
+      [".quarry-order", "::after"], [".quarry-character", "::after"],
+      ["#quarry-actions", "::before"], ["#quarry-actions .quarry-rivets-top", "::before"],
+      [".quarry-map", null], [".quarry-art", null]
     ];
     const urls = new Set();
     for (const [selector, pseudo] of selectors) {
@@ -68,17 +70,25 @@ test("UI-01 applies the restored materials, clipped frames and active portrait",
       order: background(".quarry-order", "::before"),
       hero: background(".quarry-character", "::before"),
       actions: background("#quarry-actions", "::before"),
+      rails: [".quarry-order", ".quarry-character", "#quarry-actions", ".quarry-skip"]
+        .map(selector => background(selector)),
+      carvings: [background(".quarry-order", "::after"), background(".quarry-character", "::after")],
+      rivets: [...screen.querySelectorAll(".quarry-rivets")].map(el => getComputedStyle(el, "::after").backgroundImage),
       arena: background(".quarry-map"),
       icons: [...screen.querySelectorAll(".quarry-art")].map(icon => getComputedStyle(icon).backgroundImage),
       figures: [...screen.querySelectorAll("img")].map(img => img.complete && img.naturalWidth > 0 && img.currentSrc)
     };
   });
   expect(assets.imports).toEqual(expect.arrayContaining([expect.stringContaining("/src/combat/combat.css")]));
-  for (const material of [assets.order, assets.hero, assets.actions]) {
-    for (const file of ["oak-grain.jpg", "iron-carving-left.png", "iron-carving-right.png"]) {
-      expect(material).toContain(`/assets/interface/${file}`);
-    }
+  for (const material of [assets.order, assets.hero, assets.actions, ...assets.rails]) {
+    expect(material).toContain("/assets/interface/oak-grain.jpg");
   }
+  for (const carving of assets.carvings) {
+    expect(carving).toContain("/assets/interface/iron-carving-left.png");
+    expect(carving).toContain("/assets/interface/iron-carving-right.png");
+  }
+  expect(assets.rivets).toHaveLength(7);
+  for (const rivet of assets.rivets) expect(rivet).toContain("/assets/interface/iron-corner.png");
   expect(assets.arena).toContain("/assets/quarry-combat/arena.png");
   expect(assets.icons).toHaveLength(6);
   for (const icon of assets.icons) expect(icon).toContain("/assets/quarry-combat/hud-art.png");
@@ -123,11 +133,14 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1440, height: 900
       scrollWidth: Math.max(document.documentElement.scrollWidth, el.scrollWidth)
     }));
     expect(scrollWidth).toBeLessThanOrEqual(width);
-    const [turn, arena, hero, profile, meters, terrain, actions] = await Promise.all([
-      ".quarry-turn", ".quarry-arena", ".quarry-character", ".quarry-profile",
+    const [turn, order, skip, arena, hero, profile, meters, terrain, actions] = await Promise.all([
+      ".quarry-turn", ".quarry-order", ".quarry-skip", ".quarry-arena", ".quarry-character", ".quarry-profile",
       ".quarry-meters", ".quarry-terrain", "#quarry-actions"
     ].map(selector => screen.locator(selector).boundingBox()));
     expect(Math.abs(turn.x + turn.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(skip.width).toBeLessThan(order.width);
+    expect(Math.abs(skip.x + skip.width / 2 - order.x - order.width / 2)).toBeLessThanOrEqual(1);
+    expect(skip.y).toBeLessThan(order.y + order.height);
     expect(profile.y + profile.height).toBeLessThan(meters.y);
     expect(terrain.x).toBeGreaterThanOrEqual(meters.x + meters.width);
     expect(terrain.y).toBeGreaterThan(profile.y + profile.height);
@@ -141,7 +154,7 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1440, height: 900
     if (viewport.width < 620) {
       expect(turn.y + turn.height).toBeLessThanOrEqual(arena.y + 1);
       expect(arena.y + arena.height).toBeLessThanOrEqual(hero.y + 1);
-      expect(hero.y + hero.height).toBeLessThanOrEqual(actions.y + 1);
+      expect(actions.y - hero.y - hero.height).toBeGreaterThanOrEqual(6);
     } else {
       expect(hero.x + hero.width).toBeLessThan(actions.x);
       expect(Math.abs(actions.x + actions.width / 2 - width / 2)).toBeLessThanOrEqual(1);

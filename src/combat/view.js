@@ -169,6 +169,8 @@
     ${quarryMeter("health", "ХП", game.health, MAX_HEALTH)}
     ${quarryMeter("stamina", "Запас сил", game.stamina, MAX_STAMINA)}`;
     elements["quarry-actions"].innerHTML = `
+    <span class="quarry-rivets quarry-rivets-top" aria-hidden="true"></span>
+    <span class="quarry-rivets quarry-rivets-bottom" aria-hidden="true"></span>
     ${quarryAction("Удар", "strike", "strike", combatActionDetail("strike", strike), !strike.allowed)}
     ${quarryAction("Вспышка", "flare", "flare", combatActionDetail("flare", flare), !flare.allowed)}
     ${quarryAction("Перевести дух", "recoverStamina", "rest", combatActionDetail("rest", rest), !rest.allowed)}`;

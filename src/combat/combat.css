@@ -87,8 +87,11 @@
   --quarry-margin: clamp(8px, .65vw, 14px);
   --quarry-corner-left: url("../../assets/interface/iron-carving-left.png");
   --quarry-corner-right: url("../../assets/interface/iron-carving-right.png");
-  --quarry-corner-size: clamp(26px, 3.15vw, 55px);
+  --quarry-carving-width: clamp(40px, 5.05vw, 85px);
+  --quarry-rivet: url("../../assets/interface/iron-corner.png");
+  --quarry-rivet-size: clamp(23px, 2.35vw, 40px);
   --quarry-wood: var(--oak) center / 250px auto;
+  --quarry-rail: linear-gradient(180deg, #a2816557, #29190e82 33%, #150c07bd 70%, #a17a5357), var(--quarry-wood);
   --quarry-edge: linear-gradient(#b99163, #533520 58%, #9b724c);
   --quarry-face: linear-gradient(140deg, #1b140d75, #100d09ad), var(--quarry-wood);
   display: grid;
@@ -211,42 +214,68 @@
 .quarry-figure[data-flipped="true"] { transform: translate(-50%, -90%) scaleX(-1); }
 .quarry-frame {
   --quarry-cut: 8px;
-  --quarry-frame-shape: polygon(var(--quarry-cut) 0, calc(100% - var(--quarry-cut)) 0,
-    100% var(--quarry-cut), 100% calc(100% - var(--quarry-cut)),
-    calc(100% - var(--quarry-cut)) 100%, var(--quarry-cut) 100%,
-    0 calc(100% - var(--quarry-cut)), 0 var(--quarry-cut));
+  --quarry-rim: 2px;
+  --quarry-shape-cut: var(--quarry-cut);
   position: relative;
   isolation: isolate;
   border: 0;
-  clip-path: var(--quarry-frame-shape);
   background: var(--quarry-edge);
 }
-.quarry-frame::before {
-  position: absolute;
-  inset: 2px;
-  z-index: -1;
+.quarry-frame, .quarry-frame::before {
+  --quarry-frame-shape: polygon(var(--quarry-shape-cut) 0, calc(100% - var(--quarry-shape-cut)) 0,
+    100% var(--quarry-shape-cut), 100% calc(100% - var(--quarry-shape-cut)),
+    calc(100% - var(--quarry-shape-cut)) 100%, var(--quarry-shape-cut) 100%,
+    0 calc(100% - var(--quarry-shape-cut)), 0 var(--quarry-shape-cut));
   clip-path: var(--quarry-frame-shape);
+}
+.quarry-frame::before {
+  --quarry-shape-cut: max(2px, calc(var(--quarry-cut) - var(--quarry-rim) * .65));
+  position: absolute;
+  inset: var(--quarry-rim);
+  z-index: -1;
   background: var(--quarry-face);
   box-shadow: inset 0 0 0 1px #c29a685e, inset 0 0 0 3px #2e1b11bd, inset 0 0 12px #160d08a1;
   pointer-events: none;
   content: "";
 }
-:is(.quarry-order, .quarry-character, .quarry-turn-controls)::before {
-  background: var(--quarry-corner-left) top left / var(--quarry-corner-size) auto no-repeat,
-    var(--quarry-corner-right) top right / var(--quarry-corner-size) auto no-repeat,
-    var(--quarry-face);
-  box-shadow: inset 0 0 0 2px #ab825379, inset 0 0 0 5px #20150dd4, inset 0 0 12px #160d08a1;
+:is(.quarry-order, .quarry-character, .quarry-turn-controls, .quarry-skip) {
+  --quarry-cut: clamp(13px, 1.43vw, 24px);
+  --quarry-rim: clamp(6px, .73vw, 12px);
+  --quarry-edge: var(--quarry-rail);
+  box-shadow: inset 0 0 0 2px #2a1b14, inset 0 0 0 4px #a17c5d8f;
 }
-:is(.quarry-order, .quarry-character, .quarry-turn-controls)::after {
+:is(.quarry-order, .quarry-character, .quarry-turn-controls, .quarry-skip)::before {
+  box-shadow: 0 0 0 1px #583b28, inset 0 0 0 1px #d1a77c9e, inset 0 0 0 3px #100a07e0,
+    inset 0 0 12px #100805b3;
+}
+:is(.quarry-order, .quarry-character)::after {
   position: absolute;
-  inset: 2px;
+  inset: 0;
   z-index: -1;
-  background: var(--quarry-corner-left) top left / calc(var(--quarry-corner-size) * .6) auto no-repeat,
-    var(--quarry-corner-right) top right / calc(var(--quarry-corner-size) * .6) auto no-repeat;
-  transform: rotate(180deg);
+  background: var(--quarry-corner-left) top left / var(--quarry-carving-width) auto no-repeat,
+    var(--quarry-corner-right) top right / var(--quarry-carving-width) auto no-repeat;
   pointer-events: none;
   content: "";
 }
+.quarry-rivets {
+  position: absolute;
+  inset-inline: 0;
+  z-index: -1;
+  height: var(--quarry-rivet-size);
+  pointer-events: none;
+}
+.quarry-rivets-top { top: 0; }
+.quarry-rivets-bottom { bottom: 0; transform: scaleY(-1); }
+.quarry-rivets::before, .quarry-rivets::after {
+  position: absolute;
+  top: 0;
+  width: var(--quarry-rivet-size);
+  height: 100%;
+  background: var(--quarry-rivet) center / 100% 100% no-repeat;
+  content: "";
+}
+.quarry-rivets::before { left: 0; }
+.quarry-rivets::after { right: 0; transform: scaleX(-1); }
 .quarry-art {
   display: block;
   width: 100%;
@@ -268,9 +297,9 @@
   pointer-events: none;
 }
 .quarry-order {
-  --quarry-cut: 13px;
+  --quarry-carving-width: clamp(37px, 3.85vw, 66px);
   min-width: max-content;
-  padding: clamp(11px, 1vw, 17px) clamp(20px, 2.4vw, 41px) clamp(14px, 1.35vw, 23px);
+  padding: clamp(13px, 1.24vw, 21px) clamp(24px, 2.65vw, 44px) clamp(16px, 1.45vw, 24px);
 }
 .quarry-order h2 {
   margin: 0 0 var(--quarry-gap);
@@ -297,13 +326,15 @@
 }
 .quarry-order-card .quarry-art, .quarry-profile .quarry-art { clip-path: var(--quarry-frame-shape); }
 .quarry-order-card { pointer-events: auto; }
-.quarry-order-card[aria-current] { --quarry-edge: #ffcf81; }
+.quarry-order-card[aria-current] {
+  --quarry-edge: linear-gradient(#ffc66b, #fff0b9 28%, #d97526 70%, #ffbd69);
+}
 .quarry-order-card[aria-current]::after {
   position: absolute;
   inset: 3px;
-  border: 2px solid #ffdc9e;
+  border: 1px solid #fff0bd;
   clip-path: var(--quarry-frame-shape);
-  box-shadow: inset 0 0 8px #ed9c4bcc;
+  box-shadow: inset 0 0 6px #ffb04d, 0 0 6px #ff9a43;
   pointer-events: none;
   content: "";
 }
@@ -318,32 +349,27 @@
 }
 .quarry-enemy-health i { display: block; width: var(--fill); height: 100%; background: #b36150; }
 .quarry-skip {
+  --quarry-rivet-size: clamp(18px, 1.72vw, 29px);
   --quarry-face: linear-gradient(#402b1887, #1e160dbb), var(--quarry-wood);
   z-index: 1;
-  margin-top: -5px;
-  min-width: clamp(150px, 20vw, 337px);
+  margin-top: calc(-.8 * var(--quarry-rim));
+  min-width: clamp(150px, 17.2vw, 288px);
   min-height: 36px;
-  padding: .55em 1.5em;
+  padding: .62em 1.14em;
   pointer-events: auto;
   color: #eed1a6;
   font-size: clamp(15px, 1.6vw, 27px);
 }
-.quarry-skip span { margin-right: .35em; color: #e6a14e; font-size: 1.28em; line-height: .75; }
+.quarry-skip-icon { margin-right: .35em; color: #e6a14e; font-size: 1.28em; line-height: .75; }
 
 .quarry-character {
-  --quarry-cut: 13px;
   --quarry-character-pad: clamp(13px, 1.48vw, 25px);
   --quarry-profile-size: clamp(81px, 6.5vw, 110px);
-  --quarry-meter-width: max(var(--quarry-profile-size), 7.6em);
-  --quarry-joint: calc(var(--quarry-meter-width) + 2 * var(--quarry-character-pad));
+  --quarry-meter-width: max(var(--quarry-profile-size), 7.25em);
+  --quarry-joint: calc(var(--quarry-meter-width) + 2 * var(--quarry-character-pad) - var(--quarry-rim));
   --quarry-joint-top: calc(var(--quarry-profile-size) + var(--quarry-character-pad) + var(--quarry-gap) / 2);
-  --quarry-frame-shape: polygon(var(--quarry-cut) 0, calc(var(--quarry-joint) - var(--quarry-cut)) 0,
-    var(--quarry-joint) var(--quarry-cut), var(--quarry-joint) calc(var(--quarry-joint-top) - 7px),
-    calc(var(--quarry-joint) + 7px) var(--quarry-joint-top),
-    calc(100% - var(--quarry-cut)) var(--quarry-joint-top),
-    100% calc(var(--quarry-joint-top) + var(--quarry-cut)), 100% calc(100% - var(--quarry-cut)),
-    calc(100% - var(--quarry-cut)) 100%, var(--quarry-cut) 100%,
-    0 calc(100% - var(--quarry-cut)), 0 var(--quarry-cut));
+  --quarry-joint-x: var(--quarry-joint);
+  --quarry-elbow: clamp(7px, 1vw, 17px);
   z-index: 1;
   place-self: end start;
   display: grid;
@@ -352,15 +378,35 @@
   gap: var(--quarry-gap);
   margin: var(--quarry-margin);
   padding: var(--quarry-character-pad);
+  background: linear-gradient(90deg, #21140c, #b48b6a9c 62%, #513924) left
+      calc(var(--quarry-joint) - var(--quarry-rim)) top / var(--quarry-rim) var(--quarry-joint-top) no-repeat,
+    linear-gradient(#483224, #b48b6a9c 38%, #342117) left var(--quarry-joint) top var(--quarry-joint-top) /
+      calc(100% - var(--quarry-joint)) var(--quarry-rim) no-repeat,
+    var(--quarry-edge);
   font-size: clamp(13px, 1.05vw, 18px);
   pointer-events: none;
 }
-.quarry-character::before {
-  background: var(--quarry-corner-left) top left / var(--quarry-corner-size) auto no-repeat,
-    var(--quarry-corner-right) left calc(var(--quarry-joint) - var(--quarry-corner-size) - 2px) top /
-      var(--quarry-corner-size) auto no-repeat,
-    var(--quarry-face);
+.quarry-character, .quarry-character::before {
+  --quarry-frame-shape: polygon(var(--quarry-shape-cut) 0, calc(var(--quarry-joint-x) - var(--quarry-shape-cut)) 0,
+    var(--quarry-joint-x) var(--quarry-shape-cut),
+    var(--quarry-joint-x) calc(var(--quarry-joint-top) - var(--quarry-elbow)),
+    calc(var(--quarry-joint-x) + var(--quarry-elbow)) var(--quarry-joint-top),
+    calc(100% - var(--quarry-shape-cut)) var(--quarry-joint-top),
+    100% calc(var(--quarry-joint-top) + var(--quarry-shape-cut)), 100% calc(100% - var(--quarry-shape-cut)),
+    calc(100% - var(--quarry-shape-cut)) 100%, var(--quarry-shape-cut) 100%,
+    0 calc(100% - var(--quarry-shape-cut)), 0 var(--quarry-shape-cut));
 }
+.quarry-character::before {
+  --quarry-joint-x: calc(var(--quarry-joint) - 2 * var(--quarry-rim));
+}
+.quarry-character::after {
+  --quarry-hero-carving: min(var(--quarry-carving-width), calc(var(--quarry-joint) / 2));
+  background: var(--quarry-corner-left) top left / var(--quarry-hero-carving) auto no-repeat,
+    var(--quarry-corner-right) left calc(var(--quarry-joint) - var(--quarry-hero-carving)) top /
+      var(--quarry-hero-carving) auto no-repeat;
+}
+.quarry-character > .quarry-rivets-top { top: var(--quarry-joint-top); }
+.quarry-character > .quarry-rivets-top::before { content: none; }
 .quarry-profile {
   grid-area: 1 / 1;
   width: var(--quarry-profile-size);
@@ -406,7 +452,6 @@
 .quarry-terrain span + span b { color: #e8a14a; transform: rotate(-90deg); }
 
 .quarry-turn-controls {
-  --quarry-cut: 14px;
   z-index: 1;
   place-self: end center;
   display: flex;
@@ -415,7 +460,8 @@
   padding: clamp(12px, 1.35vw, 23px) clamp(14px, 2.15vw, 36px);
 }
 .quarry-action {
-  --quarry-edge: linear-gradient(#be965f, #57391f 65%, #a87a4d);
+  --quarry-rim: 3px;
+  --quarry-edge: linear-gradient(#c49c63d9, #55351dbd 45%, #ae7b47cf), var(--quarry-wood);
   --quarry-face: linear-gradient(#402b1887, #1e160dbb), var(--quarry-wood);
   width: calc(var(--quarry-unit) * 1.15);
   height: calc(var(--quarry-unit) * 1.15);
@@ -494,7 +540,7 @@
 }
 @media (max-width: 620px) {
   .quarry-combat { grid-template: repeat(5,auto) / minmax(0,1fr); }
-  .quarry-combat > .quarry-character { place-self: center; margin-block-end: 0; }
+  .quarry-combat > .quarry-character { place-self: center; }
   .quarry-combat > .quarry-turn-controls { grid-area: 4 / 1; place-self: center; margin-inline: var(--quarry-margin); }
   .quarry-combat > .quarry-status { grid-area: 5 / 1; }
 }

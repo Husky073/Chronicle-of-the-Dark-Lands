@@ -75,11 +75,14 @@
         <h1 class="sr-only" id="quarry-title" tabindex="-1">Бой в Седом карьере</h1>
         <div class="quarry-turn" aria-labelledby="quarry-turn-title">
           <div class="quarry-order quarry-frame">
+            <span class="quarry-rivets quarry-rivets-bottom" aria-hidden="true"></span>
             <h2 id="quarry-turn-title">Очередь ходов</h2>
             <ol class="quarry-order-list" id="quarry-order-list"></ol>
           </div>
           <button class="quarry-skip quarry-frame" type="button" data-action="quarrySkip" data-value="">
-            <span aria-hidden="true">»</span> Пропустить ход
+            <span class="quarry-rivets quarry-rivets-top" aria-hidden="true"></span>
+            <span class="quarry-rivets quarry-rivets-bottom" aria-hidden="true"></span>
+            <span class="quarry-skip-icon" aria-hidden="true">»</span> Пропустить ход
           </button>
         </div>
         <div class="quarry-arena">
@@ -92,6 +95,8 @@
           </div>
         </div>
         <div class="quarry-character quarry-frame" aria-label="Состояние героя" role="group">
+          <span class="quarry-rivets quarry-rivets-top" aria-hidden="true"></span>
+          <span class="quarry-rivets quarry-rivets-bottom" aria-hidden="true"></span>
           <span class="quarry-profile quarry-frame" aria-hidden="true"><span class="quarry-art" data-art="hero"></span></span>
           <div class="quarry-meters" id="quarry-meters"></div>
           <div class="quarry-terrain quarry-frame" aria-label="Подсказки по местности" role="group">
