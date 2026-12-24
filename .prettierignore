@@ -1,0 +1,12 @@
+# На первом этапе проверяем только JavaScript.
+*
+!*/
+!*.js
+!*.cjs
+!*.mjs
+
+# Зависимости, ресурсы и результаты браузерных тестов.
+node_modules/
+assets/
+playwright-report/
+test-results/
