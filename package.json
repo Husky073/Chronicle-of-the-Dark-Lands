@@ -3,9 +3,13 @@
   "private": true,
   "scripts": {
     "test": "node --test",
-    "test:e2e": "playwright test --project=chromium"
+    "test:e2e": "playwright test --project=chromium",
+    "lint": "eslint ."
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
   }
 }
