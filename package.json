@@ -5,7 +5,8 @@
     "test": "node --test",
     "test:e2e": "playwright test --project=chromium",
     "lint": "eslint .",
-    "format:check": "prettier --check"
+    "format:check": "prettier --check",
+    "format:pr": "node scripts/check-pr-format.cjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
