@@ -59,6 +59,60 @@ test("TECH-5.1.1.1 создание сохраняет точные значен
   assert.notEqual(result.attributes, input);
 });
 
+test("TECH-5.1.1.1 фабрика читает каждую характеристику один раз и копирует проверенное значение", () => {
+  for (const [id] of expected) {
+    let reads = 0;
+    const input = Object.freeze({
+      ...values,
+      get [id]() {
+        return ++reads === 1 ? values[id] : NaN;
+      }
+    });
+    const result = createBaseHeroAttributes(input);
+    assert.equal(reads, 1, id);
+    assert.equal(result.ok, true, id);
+    assert.equal(result.attributes[id], values[id], id);
+    assert.deepEqual(validateBaseHeroAttributes(result.attributes), { ok: true }, id);
+  }
+});
+
+test("TECH-5.1.1.1 первое невалидное значение отклоняется без повторного чтения и частичной копии", () => {
+  for (const check of [createBaseHeroAttributes, validateBaseHeroAttributes]) {
+    let reads = 0;
+    const input = Object.freeze({
+      ...values,
+      get maxHealth() {
+        return ++reads === 1 ? NaN : 17;
+      }
+    });
+    const before = Object.getOwnPropertyDescriptors(input);
+    const result = check(input);
+    assert.equal(reads, 1, check.name);
+    assert.deepEqual(result, { ok: false, reason: "invalid-attribute-value", attribute: "maxHealth" });
+    assert.deepEqual(Object.getOwnPropertyDescriptors(input), before);
+  }
+});
+
+test("TECH-5.1.1.1 валидатор читает каждую характеристику один раз и возвращает только статус", () => {
+  const input = {};
+  const reads = {};
+  for (const [id] of expected) {
+    reads[id] = 0;
+    Object.defineProperty(input, id, {
+      enumerable: true,
+      get() {
+        reads[id] += 1;
+        return reads[id] === 1 ? values[id] : NaN;
+      }
+    });
+  }
+
+  assert.deepEqual(validateBaseHeroAttributes(Object.freeze(input)), { ok: true });
+  for (const [id] of expected) {
+    assert.equal(reads[id], 1, id);
+  }
+});
+
 test("TECH-5.1.1.1 каждое из девяти полей обязательно и должно принадлежать самому набору", () => {
   for (const [id] of expected) {
     const input = { ...values };

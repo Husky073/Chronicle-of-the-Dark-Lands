@@ -16,25 +16,26 @@
     physicalStrength: "Физическая сила"
   });
 
-  function validateBaseHeroAttributes(values) {
+  function createBaseHeroAttributes(values) {
     if (values === null || typeof values !== "object" || Array.isArray(values)) {
       return { ok: false, reason: "invalid-attributes" };
     }
+    const attributes = {};
     for (const attribute of Object.keys(BASE_HERO_ATTRIBUTES)) {
       if (!Object.hasOwn(values, attribute)) return { ok: false, reason: "missing-attribute", attribute };
-      if (!Number.isFinite(values[attribute])) return { ok: false, reason: "invalid-attribute-value", attribute };
+      const value = values[attribute];
+      if (!Number.isFinite(value)) return { ok: false, reason: "invalid-attribute-value", attribute };
+      attributes[attribute] = value;
     }
     for (const attribute of Reflect.ownKeys(values)) {
       if (!Object.hasOwn(BASE_HERO_ATTRIBUTES, attribute)) return { ok: false, reason: "unknown-attribute", attribute };
     }
-    return { ok: true };
+    return { ok: true, attributes };
   }
 
-  function createBaseHeroAttributes(values) {
-    const result = validateBaseHeroAttributes(values);
-    if (!result.ok) return result;
-    const attributes = Object.fromEntries(Object.keys(BASE_HERO_ATTRIBUTES).map(id => [id, values[id]]));
-    return { ok: true, attributes };
+  function validateBaseHeroAttributes(values) {
+    const result = createBaseHeroAttributes(values);
+    return result.ok ? { ok: true } : result;
   }
 
   module.exports = { BASE_HERO_ATTRIBUTES, validateBaseHeroAttributes, createBaseHeroAttributes };
