@@ -28,9 +28,10 @@
     if (isQuarryBattle(game)) restoreQuarryPositions(battle, savedPositions);
   }
 
-  function beginBattle(game, { name, intent, from, crossing, roadGuards }) {
+  function beginBattle(game, { name, intent, from, crossing, roadGuards, encounterId }) {
     if (game.battle) return false;
     const battle = { name, health: ENEMY_HEALTH, intent, swordStrikes: 0 };
+    if (encounterId !== undefined) battle.encounterId = encounterId;
     if (from !== undefined) battle.from = from;
     if (crossing) battle.crossing = crossing;
     if (roadGuards) battle.roadGuards = true;

@@ -36,6 +36,10 @@ test("the dispatcher rejects invalid actions and gates decisions behind acknowle
     view: "region", point: "fork", selected: "fork",
     expedition: { events: { fork: "cache" }, visited: ["entry", "fork"], guards: null, acknowledgedCache: false }
   });
+  game.expedition.id = "test";
+  game.expedition.encounters = {};
+  const { prepareEncounters } = require("../src/expedition/encounters.js");
+  prepareEncounters(game.expedition, () => 0.2);
   game.explored.add("fork");
   assert.equal(executeCommand(game, { type: "skipCache" }).reason, "pending-event");
   assert.equal(game.resolved.has("fork"), false);

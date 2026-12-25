@@ -73,6 +73,7 @@ test("BUG-02 shows automatic recovery and backs up the exact damaged save on the
   await page.locator("#village-region-exit .village-region-label").click();
   await screen(page, "location-map");
   expect(await readSlot(page, "player.corrupt-backup")).toBe(damaged);
+  expect(await readSlot(page, "player.migration-backup")).toBe(damaged);
   expect(JSON.parse(await readSlot(page)).current.equipment).toBe("hook");
   await page.reload();
   await screen(page, "location-map");
@@ -108,3 +109,34 @@ for (const [kind, warning] of [["blocked", /заблокировал/i], ["quota
     expect(JSON.parse(await readSlot(page)).current.point).toBe("fork");
   });
 }
+
+test("TECH-5.0 M15 устаревшая вкладка не заменяет миграцию и копию другой вкладки", async ({ page: a, context }) => {
+  const b = await context.newPage();
+  await seedSlots(a, { player: legacy.equipped });
+  await a.goto("/");
+  await b.goto("/");
+  await a.locator("#village-region-exit .village-region-label").click();
+  await screen(a, "location-map");
+  const saved = await readSlot(a);
+  await b.locator("#village-region-exit .village-region-label").click();
+  await expect(notice(b)).toContainText(/другой вкладке/);
+  expect(await readSlot(b)).toBe(saved);
+  expect(await readSlot(b, "player.migration-backup")).toBe(legacy.equipped);
+  await confirmReload(b, false);
+  await expect(notice(b)).toBeVisible();
+  await b.evaluate(key => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (name === key && window.blockRead) throw new Error("Read failed");
+      return get.call(this, name);
+    };
+    window.blockRead = true;
+  }, PROGRESS_KEY + ".player");
+  await confirmReload(b, true);
+  await expect(notice(b)).toContainText(/не удалось загрузить/i);
+  await b.evaluate(() => { window.blockRead = false; });
+  await confirmReload(b, true);
+  await expect(notice(b)).toBeHidden();
+  expect(await readSlot(a)).toBe(saved);
+  expect(await readSlot(b, "player.migration-backup")).toBe(legacy.equipped);
+});

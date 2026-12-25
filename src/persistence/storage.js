@@ -19,21 +19,27 @@
       readMode() {
         return getStorage().getItem(PROGRESS_KEY + ".mode");
       },
-      writeSlot(mode, serialized, { backup = null } = {}) {
+      writeSlot(mode, serialized, { backup = null, migrationBackup = null } = {}) {
         const storage = getStorage();
         const key = PROGRESS_KEY + "." + mode;
         const previous = lastWrittenSave[mode];
-        if (storage.getItem(key) !== previous) return false;
-        if (backup !== null) {
-          const backupKey = key + ".corrupt-backup";
-          if (storage.getItem(backupKey) !== backup) {
-            storage.setItem(backupKey, backup);
-            if (storage.getItem(key) !== previous) return false;
-          }
+        for (const [suffix, raw] of [
+          [".migration-backup", migrationBackup],
+          [".corrupt-backup", backup]
+        ]) {
+          if (raw === null) continue;
+          if (storage.getItem(key) !== previous) return false;
+          const backupKey = key + suffix;
+          if (storage.getItem(backupKey) !== raw) storage.setItem(backupKey, raw);
         }
+        const modeKey = PROGRESS_KEY + ".mode";
+        if (storage.getItem(modeKey) !== mode) {
+          if (storage.getItem(key) !== previous) return false;
+          storage.setItem(modeKey, mode);
+        }
+        if (storage.getItem(key) !== previous) return false;
         storage.setItem(key, serialized);
         lastWrittenSave[mode] = serialized;
-        storage.setItem(PROGRESS_KEY + ".mode", mode);
         return true;
       }
     };

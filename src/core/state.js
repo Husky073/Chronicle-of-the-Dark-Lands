@@ -36,6 +36,7 @@
       explored: new Set(),
       resolved: new Set(),
       battle: null,
+      lastEncounter: null,
       previousPoint: null,
       lastResult: message
     };

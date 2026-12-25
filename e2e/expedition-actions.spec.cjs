@@ -32,7 +32,6 @@ for (const light of [1, 2]) {
   test(`TECH-01 cache buttons and warnings at ${light} light`, async ({ page }) => {
     const game = forestAction("cache", { light });
     game.expedition.acknowledgedCache = true;
-    await page.addInitScript(() => { Math.random = () => 0.2; });
     await start(page, game);
     const search = action(page, "searchCache");
     await expect(search).toContainText(/1 свет/);

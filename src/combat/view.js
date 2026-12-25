@@ -24,7 +24,7 @@
     return `Урон ${status.damage} · Силы −${status.cost}${range}`;
   }
 
-  function describeBattle(game, route, { retreat, guardDetour }) {
+  function describeBattle(game, route, { retreat, retreatReason, guardDetour }) {
     const { battle } = game;
     const patrol = Boolean(battle.crossing);
     const guarding = battle.intent === "guard";
@@ -57,7 +57,7 @@
           detail: `Свет −${guardDetour.light}`, disabled: !guardDetour.allowed
         }) : button("Отступить", "withdraw", {
           detail: patrol ? "На Просеку" : retreat ? `Свет −${retreat.light}` : "",
-          disabled: !patrol && (!retreat || game.light < retreat.light)
+          disabled: !patrol && (!retreat || game.light < retreat.light), note: patrol ? "" : retreatReason
         })
       ]
     };
@@ -114,7 +114,7 @@
   </button>`;
   }
 
-  function renderQuarryCombat(elements, game, { retreat, guardDetour, oilAction }) {
+  function renderQuarryCombat(elements, game, { retreat, retreatReason, guardDetour, oilAction }) {
     const { battle } = game;
     const hero = QUARRY_HEX_BY_ID.get(battle.heroHex);
     const guard = QUARRY_HEX_BY_ID.get(battle.enemyHex);
@@ -179,7 +179,7 @@
     <p class="quarry-intent" data-intent="${battle.intent}">${enemyIntent}</p>
     <p class="quarry-result"></p>
     <div class="quarry-secondary">
-      <button type="button" data-action="withdraw" data-value=""${canLeave ? "" : " disabled"}>${leaveText}</button>
+      <button type="button" data-action="withdraw" data-value="" title="${retreatReason ?? ""}"${canLeave ? "" : " disabled"}>${leaveText}</button>
       ${oilAction}
     </div>`;
     status.querySelector(".quarry-result").textContent = game.lastResult;

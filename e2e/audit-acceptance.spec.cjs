@@ -83,9 +83,14 @@ test("QA-02 an old quarry battle continues with a flare and saves the new turn",
   await expectStats(page, "player", combatTurns[0][1]);
   const advanced = await readSlot(page);
   expect(advanced).not.toBe(legacy.midbattle);
+  expect(JSON.parse(advanced).saveVersion).toBe(1);
+  expect(await readSlot(page, "player.migration-backup")).toBe(legacy.midbattle);
 
-  await page.reload();
-  await expect(quarry(page)).toBeVisible();
-  await expectStats(page, "player", combatTurns[0][1]);
-  expect(await readSlot(page)).toBe(advanced);
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(quarry(page)).toBeVisible();
+    await expectStats(page, "player", combatTurns[0][1]);
+    expect(await readSlot(page)).toBe(advanced);
+    expect(await readSlot(page, "player.migration-backup")).toBe(legacy.midbattle);
+  }
 });
