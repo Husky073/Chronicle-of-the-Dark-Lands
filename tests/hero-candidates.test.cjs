@@ -17,6 +17,172 @@ function candidate({ steps }) {
   return { attributes, equipment: evaluateEquipment(attributes) };
 }
 
+function expectBookError(data, reason, page) {
+  const before = structuredClone(data);
+  const error = { ok: false, reason, page };
+  assert.deepEqual(validateCandidateBook(data.candidates), error);
+  assert.deepEqual(restoreCandidateBook(data), error);
+  assert.deepEqual(structuredClone(data), before);
+}
+
+function checkMissingEntry(list, index, kind, check) {
+  const entry = list[index];
+  delete list[index];
+  let reads = 0;
+  if (kind !== "missing") {
+    const prototype = Object.create(Array.prototype);
+    if (kind === "inherited") {
+      prototype[index] = entry;
+    } else {
+      Object.defineProperty(prototype, index, {
+        get() {
+          reads++;
+          return entry;
+        }
+      });
+    }
+    Object.setPrototypeOf(list, prototype);
+  }
+  const prototype = Object.getPrototypeOf(list);
+  const prototypeFields = Object.getOwnPropertyDescriptors(prototype);
+  const fields = Object.getOwnPropertyDescriptors(list);
+  const before = structuredClone(list);
+  check();
+  assert.equal(reads, 0);
+  assert.equal(Object.getPrototypeOf(list), prototype);
+  assert.deepEqual(Object.getOwnPropertyDescriptors(prototype), prototypeFields);
+  assert.deepEqual(Object.getOwnPropertyDescriptors(list), fields);
+  assert.deepEqual(structuredClone(list), before);
+}
+
+test("TECH-5.1.1.2 пропуск любой страницы отклоняется даже при записи в прототипе", () => {
+  for (const kind of ["missing", "inherited", "getter"]) {
+    for (let index = 0; index < 6; index++) {
+      const data = createBook().snapshot();
+      checkMissingEntry(data.candidates, index, kind, () => {
+        expectBookError(data, "invalid-candidate", index + 1);
+      });
+    }
+  }
+});
+
+test("TECH-5.1.1.2 пропуск любого комплекта отклоняется на открытой и закрытой страницах", () => {
+  for (const kind of ["missing", "inherited", "getter"]) {
+    for (const page of [1, 6]) {
+      for (let index = 0; index < 3; index++) {
+        const data = createBook().snapshot();
+        const equipment = data.candidates[page - 1].equipment;
+        checkMissingEntry(equipment, index, kind, () => {
+          expectBookError(data, "invalid-equipment", page);
+        });
+      }
+    }
+  }
+});
+
+test("TECH-5.1.1.2 пропуск в оценке указывает исходный номер предложения после отказа", () => {
+  const source = [proposal("X1"), ...proposals()];
+  const before = structuredClone(source);
+  for (const kind of ["missing", "inherited", "getter"]) {
+    for (let index = 0; index < 3; index++) {
+      const equipment = evaluateEquipment(candidate(proposal("A")).attributes);
+      checkMissingEntry(equipment, index, kind, () => {
+        assert.deepEqual(
+          createCandidateBook(source, () => equipment),
+          {
+            ok: false,
+            reason: "invalid-equipment",
+            proposal: 2
+          }
+        );
+      });
+    }
+  }
+  assert.deepEqual(source, before);
+});
+
+const charge = { id: "sword", tactic: "charge", available: true };
+const counter = { id: "sword", tactic: "counter", available: true };
+const shield = { id: "shield", tactic: "charge", available: true };
+const unavailable = { id: "bow", tactic: "shoot", available: false, reason: "unavailable" };
+
+test("TECH-5.1.1.2 одна пара должна различаться и комплектом, и тактикой", () => {
+  for (const equipment of [
+    [charge, counter],
+    [charge, shield],
+    [charge, counter, unavailable],
+    [charge, shield, unavailable]
+  ]) {
+    assert.deepEqual(
+      createCandidateBook(proposals(), () => equipment),
+      {
+        ok: false,
+        reason: "insufficient-candidates",
+        found: 0
+      }
+    );
+    for (const page of [1, 6]) {
+      const data = createBook().snapshot();
+      data.candidates[page - 1].equipment = equipment;
+      expectBookError(data, "insufficient-tactics", page);
+    }
+  }
+});
+
+test("TECH-5.1.1.2 подходящая пара работает в обоих порядках и во всех шести перестановках тройки", () => {
+  const orders = [
+    [counter, shield],
+    [shield, counter],
+    [charge, counter, shield],
+    [charge, shield, counter],
+    [counter, charge, shield],
+    [counter, shield, charge],
+    [shield, charge, counter],
+    [shield, counter, charge]
+  ];
+  for (const order of orders) {
+    const equipment = [...order, unavailable];
+    const before = structuredClone(equipment);
+    const data = createBook(proposals(), () => equipment).snapshot();
+    assert.deepEqual(validateCandidateBook(data.candidates), { ok: true });
+    const restored = restoreCandidateBook(data).book.snapshot();
+    for (const page of [...data.candidates, ...restored.candidates]) assert.deepEqual(page.equipment, before);
+    assert.deepEqual(equipment, before);
+  }
+});
+
+test("TECH-5.1.1.2 пропуск A с двумя тактиками одного комплекта сохраняет пять перебросов", () => {
+  const source = proposals();
+  const extra = { steps: { ...proposal("B").steps, resolve: 3, initiative: 1 } };
+  function evaluate(attributes) {
+    const equipment = evaluateEquipment(attributes);
+    if (attributes.maxHealth === 75) equipment[1].id = equipment[0].id;
+    return equipment;
+  }
+  assert.deepEqual(createCandidateBook(source, evaluate), { ok: false, reason: "insufficient-candidates", found: 5 });
+  const book = createBook([...source, extra], evaluate);
+  const expected = [...source.slice(1), extra].map(candidate);
+  assert.deepEqual(book.snapshot().candidates, expected);
+  assert.deepEqual(book.getView(), { opened: 1, selected: 1, remaining: 5, candidates: [expected[0]] });
+});
+
+test("TECH-5.1.1.2 повреждённая запись после подходящей пары отклоняется при всех проверках", () => {
+  const data = createBook().snapshot();
+  const equipment = data.candidates[5].equipment;
+  delete equipment[2].reason;
+  const before = structuredClone(data);
+  expectBookError(data, "invalid-equipment", 6);
+  assert.deepEqual(
+    createCandidateBook(proposals(), () => equipment),
+    {
+      ok: false,
+      reason: "invalid-equipment",
+      proposal: 1
+    }
+  );
+  assert.deepEqual(data, before);
+});
+
 test("TECH-5.1.1.2 пропуск дубликата A и неподходящих наборов сохраняет A–F и пять перебросов", () => {
   const [a, ...rest] = proposals();
   const duplicate = {

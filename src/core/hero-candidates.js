@@ -14,8 +14,11 @@
   function copyEquipment(offers) {
     if (!Array.isArray(offers)) return { ok: false, reason: "invalid-equipment" };
     const equipment = [];
+    const ids = new Set();
     const tactics = new Set();
-    for (const offer of offers) {
+    for (let index = 0; index < offers.length; index++) {
+      if (!Object.hasOwn(offers, index)) return { ok: false, reason: "invalid-equipment" };
+      const offer = offers[index];
       if (!offer || typeof offer !== "object" || Array.isArray(offer)) {
         return { ok: false, reason: "invalid-equipment" };
       }
@@ -24,6 +27,7 @@
         return { ok: false, reason: "invalid-equipment" };
       }
       if (available) {
+        ids.add(id);
         tactics.add(tactic);
         equipment.push({ id, tactic, available });
       } else {
@@ -31,7 +35,9 @@
         equipment.push({ id, tactic, available, reason });
       }
     }
-    if (tactics.size < 2) return { ok: false, reason: "insufficient-tactics" };
+    // Если одна запись отличается от первой только по id, а другая только по tactic,
+    // то эти две записи образуют подходящую пару.
+    if (ids.size < 2 || tactics.size < 2) return { ok: false, reason: "insufficient-tactics" };
     return { ok: true, equipment };
   }
 
@@ -42,8 +48,9 @@
     const seen = new Set();
     const copies = [];
     for (let index = 0; index < PAGE_COUNT; index++) {
-      const candidate = candidates[index];
       const page = index + 1;
+      if (!Object.hasOwn(candidates, index)) return { ok: false, reason: "invalid-candidate", page };
+      const candidate = candidates[index];
       if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
         return { ok: false, reason: "invalid-candidate", page };
       }
