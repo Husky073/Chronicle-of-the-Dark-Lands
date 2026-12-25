@@ -242,54 +242,85 @@ test("TECH-5.0 M14 B02 отказ записи скрывает новый ис�
   expect((await slot(page)).current.cargo).toBe(3);
 });
 
-test("TECH-5.0 B04 B05 B06 M11 каждый ход переживает F5, включая удар во время анимации", async ({ page }) => {
+test("TECH-5.0 B04 B05 B06 каждый ход и победа переживают F5, включая удар во время анимации", async ({ page }) => {
   await seedSlots(page, { player: legacy.quarryFight });
   await page.goto("/");
   await action(page, "fight").click();
   const before = await slot(page);
   expect(before.checkpoint.game).toEqual(before.current);
   expect(before.current.battle.encounterId).toBeTruthy();
+  const quarry = page.locator("#quarry-combat");
   await page.reload();
-  await expect(page.locator("#quarry-combat")).toBeVisible();
-  await page.locator('#quarry-combat button[data-value="floor:4,5"]').click();
+  await expect(quarry).toBeVisible();
+  const step = quarry.locator('button[data-value="floor:4,5"]');
+  await step.click();
   await page.reload();
+  await expect(step).toHaveAttribute("data-tile", "hero");
   expect((await slot(page)).current.battle.heroHex).toBe("floor:4,5");
+
   for (const [type, hp, stamina, enemy, strikes] of [
     ["flare", 8, 3, 6, 0],
     ["strike", 4, 2, 3, 1],
     ["strike", 4, 1, 2, 2]
   ]) {
     await combat(page, type).click();
-    if (strikes === 1) await expect(page.locator("#quarry-combat")).toHaveAttribute("aria-busy", "true");
-    const saved = await slot(page);
-    expect(saved.checkpoint).toEqual(before.checkpoint);
-    expect([
-      saved.current.health,
-      saved.current.stamina,
-      saved.current.battle.health,
-      saved.current.battle.swordStrikes
-    ]).toEqual([hp, stamina, enemy, strikes]);
+    if (strikes === 1) await expect(quarry).toHaveAttribute("aria-busy", "true");
+    const saved = await readSlot(page);
+    const { current, checkpoint: preBattle } = JSON.parse(saved);
+    expect(preBattle).toEqual(before.checkpoint);
+    expect([current.health, current.stamina, current.battle.health, current.battle.swordStrikes]).toEqual([
+      hp,
+      stamina,
+      enemy,
+      strikes
+    ]);
     await page.reload();
-    await expect(page.locator("#quarry-combat")).toBeVisible();
+    await expect(quarry).toBeVisible();
     await expect(page.locator("#quarry-order-list li").nth(1)).toContainText("ХП " + enemy + " / 8");
-    expect(await slot(page)).toEqual(saved);
+    expect(await readSlot(page)).toBe(saved);
   }
+
   await combat(page, "strike").click();
   await screen(page, "region");
-  const won = await slot(page);
-  expect(won.current.lastEncounter).toMatchObject({ outcome: "victory", awarded: true, loot: { metal: 3 } });
-  expect(won.current.battle).toBeNull();
-  expect(won.checkpoint.game).toEqual(won.current);
-  expect(won.current.cargo).toBe(3);
+  const won = await readSlot(page);
+  const result = JSON.parse(won);
+  expect(result.current.lastEncounter).toMatchObject({ outcome: "victory", awarded: true, loot: { metal: 3 } });
+  expect(result.current.battle).toBeNull();
+  expect(result.checkpoint.game).toEqual(result.current);
+  expect(result.current.cargo).toBe(3);
   await page.reload();
   await expect(page.locator(".action-result")).toContainText("Получено 3 металла");
-  expect(await slot(page)).toEqual(won);
+  expect(await readSlot(page)).toBe(won);
+});
+
+test("TECH-5.0 M11 доставка из карьера сохраняет ровно 3 металла на складе после двух F5", async ({ page }) => {
+  const game = makeDeveloperCheckpoint("quarryFight");
+  for (const command of [
+    { type: "fight" },
+    { type: "quarryStep", value: "floor:4,5" },
+    { type: "flare" },
+    { type: "strike" },
+    { type: "strike" },
+    { type: "strike" }
+  ]) {
+    expect(executeCommand(game, command).ok, command.type).toBe(true);
+  }
+  await openGame(page, game);
+  await screen(page, "region");
+  await expect(pin(page, "fight")).toHaveAttribute("aria-current", "location");
+  const won = (await slot(page)).current;
+  expect(won.point).toBe("fight");
+  expect(won.battle).toBeNull();
+  expect(won.lastEncounter).toMatchObject({ outcome: "victory", awarded: true, loot: { metal: 3 } });
+  expect([won.cargo, won.metal]).toEqual([3, 0]);
+
   await move(page, "fork");
   await move(page, "entry");
   await action(page, "return").click();
-  for (let i = 0; i < 2; i++) {
-    await page.reload();
+  for (let reload = 0; reload <= 2; reload++) {
+    if (reload > 0) await page.reload();
     await screen(page, "camp");
+    await expect(hud(page, "metal")).toHaveText("3");
     const { current } = await slot(page);
     expect([current.cargo, current.metal]).toEqual([0, 3]);
   }
