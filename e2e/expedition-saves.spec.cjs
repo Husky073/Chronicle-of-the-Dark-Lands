@@ -27,6 +27,11 @@ const combat = (page, type) => page.locator('#quarry-combat button[data-action="
 const menu = page => page.locator("#progress-button");
 const notice = page => page.locator("#save-notice");
 
+async function expectActiveMode(page, mode) {
+  await expect(page.locator("#mode-player")).toHaveAttribute("aria-pressed", String(mode === "player"));
+  await expect(page.locator("#mode-developer")).toHaveAttribute("aria-pressed", String(mode === "developer"));
+}
+
 async function openGame(page, game) {
   await seedSlots(page, { player: JSON.stringify({ saveVersion: 1, current: snapshotGame(game), checkpoint: null }) });
   await page.goto("/");
@@ -65,14 +70,57 @@ for (const [width, height] of [
     await expect(page.locator("#quarry-combat")).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await menu(page).click();
+    await expectActiveMode(page, "player");
     await expect(page.locator("#progress-reset")).toBeDisabled();
+    await expect(page.locator("#developer-form")).toBeHidden();
     await expect(page.locator("#checkpoint-form")).toBeHidden();
     await expect(page.locator("#mode-developer")).toBeInViewport();
     await page.locator("#mode-developer").click();
+    await expectActiveMode(page, "developer");
+    await expect(page.locator("#checkpoint-form")).toBeVisible();
+    await expect(page.locator("#developer-form")).toBeVisible();
+    await expect(page.locator("#checkpoint-load")).toBeEnabled();
+    await expect(page.locator("#progress-reset")).toBeEnabled();
     await page.locator("#progress-close").click();
     await screen(page, "camp");
     await expect(hud(page, "metal")).toHaveText("4");
     expect(await readSlot(page)).toBe(raw);
+  });
+
+  test("TECH-5.0 M05 M16 B14 заблокирован только режим разработчика " + width + "×" + height, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const raw = JSON.stringify({ ...JSON.parse(legacy.midbattle), saveVersion: 999 });
+    await seedSlots(page, { mode: "developer", player: legacy.equipped, developer: raw });
+    await page.goto("/");
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await page.reload();
+      await menu(page).click();
+      await expectActiveMode(page, "developer");
+      await expect(page.locator("#save-status")).toContainText(/обновите игру/i);
+      await expect(page.locator("#progress-reset")).toBeDisabled();
+      await expect(page.locator("#checkpoint-form")).toBeHidden();
+      await expect(page.locator("#developer-form")).toBeHidden();
+      expect(await readSlot(page, "developer")).toBe(raw);
+    }
+
+    await page.locator("#mode-player").click();
+    await expectActiveMode(page, "player");
+    await expect(page.locator("#progress-reset")).toBeEnabled();
+    expect(await readSlot(page, "developer")).toBe(raw);
+    await page.reload();
+    await screen(page, "camp");
+    await expect(hud(page, "metal")).toHaveText("4");
+    await menu(page).click();
+    await expectActiveMode(page, "player");
+    expect(await readSlot(page, "developer")).toBe(raw);
+
+    const player = await readSlot(page);
+    await page.locator("#mode-developer").click();
+    await expect(page.locator("#save-status")).toContainText(/обновите игру/i);
+    await expectActiveMode(page, "player");
+    expect(await readSlot(page)).toBe(player);
+    expect(await readSlot(page, "developer")).toBe(raw);
   });
 }
 
