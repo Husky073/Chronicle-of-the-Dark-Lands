@@ -4,6 +4,7 @@
 })((require, module) => {
   "use strict";
 
+  const { BRIDGE_PATROL, finishEncounter } = require("./encounters.js");
   const { endBattle } = require("../combat/battle.js");
   const { eventAt, guardsBlocking } = require("./events.js");
   const { failTrip } = require("./outcome.js");
@@ -83,7 +84,10 @@
     if (game.view !== "region" || !carryingCrate(game)) return false;
     game.crateLocation = game.point;
     const patrol = game.battle?.crossing;
-    if (patrol && !game.cargo) endBattle(game);
+    if (patrol && !game.cargo) {
+      finishEncounter(game, game.expedition.encounters[BRIDGE_PATROL], "withdrawn");
+      endBattle(game);
+    }
     const message = `Ящик оставлен в точке «${currentMap(game).points[game.point].name}».`;
     game.lastResult = patrol && !game.battle ? `${message} Патруль прекратил бой.` : message;
     if (!game.battle) game.selected = game.point;

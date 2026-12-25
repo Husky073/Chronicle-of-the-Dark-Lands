@@ -4,6 +4,7 @@
 })((require, module) => {
   "use strict";
 
+  const { EXPEDITION_EVENTS, ROAD_GUARDS, ensureSpecial, finishEncounter } = require("./encounters.js");
   const { beginBattle, endBattle } = require("../combat/battle.js");
   const { UPGRADED_LIGHT } = require("../core/state.js");
   const { failTrip } = require("./outcome.js");
@@ -12,13 +13,8 @@
   const RETURN_ENCOUNTER_CHANCE = 0.5;
   const GUARD_BRIBE = 2;
   const GUARD_DETOUR_LIGHT = 1;
-  const ROAD_GUARDS = "Дорожные стражники";
   const CACHE_CHANCE = 0.5;
   const CACHE_LIGHT_COST = 1;
-  const CACHE_METAL = 3;
-  const CACHE_METAL_CHANCE = 0.6;
-  const CACHE_TRAP_CHANCE = 0.25;
-  const CACHE_TRAP_DAMAGE = 2;
   const EXPEDITION_NOTICES = {
     approaching: {
       title: ROAD_GUARDS,
@@ -32,14 +28,6 @@
       title: "Тайник",
       description: "Среди камней виден спрятанный свёрток. Чтобы обыскать нишу, придётся потратить свет. В тайнике может быть ловушка."
     }
-  };
-  const EXPEDITION_EVENTS = {
-    cache: { cache: true, text: "Вы обнаружили тайник." },
-    metal: { metal: 2, text: "Среди обломков лежат две детали. Сбор стоит 1 свет." },
-    forestEnemy: { enemy: "Лесной зверь", openingIntent: "attack", text: "Лесной зверь преграждает путь. Его можно обойти или вступить в бой." },
-    quarryEnemy: { enemy: "Бродячий страж", openingIntent: "guard", text: "Бродячий страж заметил вас. Можно вступить в бой или продолжить путь." },
-    rope: { rope: true, text: "В штольне найден трос. Возьмите его за 1 свет и донесите до выхода." },
-    amulet: { enemy: "Бродячий страж", openingIntent: "guard", amulet: true, text: "Бродячий страж охраняет тайник с амулетом." }
   };
 
   function ropeQuestActive(game) {
@@ -95,6 +83,7 @@
     if (skipped < 2) return false;
     trip.returnChecked = true;
     if (random() >= RETURN_ENCOUNTER_CHANCE) return false;
+    ensureSpecial(trip, "roadGuards");
     trip.guards = "approaching";
     game.lastResult = "На обратном пути вы замечаете стражников. Они идут в вашу сторону.";
     return true;
@@ -121,9 +110,11 @@
     return { allowed, cost, enoughLight };
   }
 
-  function resolveCache(game, search, random = Math.random) {
+  function resolveCache(game, search) {
     const { allowed, cost } = cacheActionStatus(game, search);
     if (!allowed) return false;
+    const encounter = game.expedition.encounters[game.point];
+    if (!finishEncounter(game, encounter, search ? "searched" : "skipped")) return false;
     game.resolved.add(game.point);
     if (!search) {
       game.lastResult = "Вы прошли мимо тайника.";
@@ -132,14 +123,13 @@
 
     game.light -= cost;
     const spentLight = `Свет −${cost}.`;
-    const roll = random();
-    if (roll < CACHE_METAL_CHANCE) {
-      game.cargo += CACHE_METAL;
-      game.lastResult = `В тайнике найдено ${CACHE_METAL} металла. ${spentLight}`;
+    const { metal, trap } = encounter.loot;
+    if (metal) {
+      game.lastResult = `В тайнике найдено ${metal} металла. ${spentLight}`;
       return;
     }
-    if (roll < CACHE_METAL_CHANCE + CACHE_TRAP_CHANCE) {
-      const damage = Math.min(game.health, CACHE_TRAP_DAMAGE);
+    if (trap) {
+      const damage = Math.min(game.health, trap);
       game.health -= damage;
       const result = `Сработала ловушка. Здоровье −${damage}. ${spentLight}`;
       if (game.health === 0) return failTrip(game, `${result} Вы потеряли сознание.`);
@@ -152,8 +142,12 @@
   function startFight(game) {
     const event = eventAt(game, game.point);
     if (!event?.enemy || game.battle || guardsBlocking(game) || !game.explored.has(game.point) || game.resolved.has(game.point)) return false;
+    const encounter = game.expedition.encounters[game.point];
+    if (!encounter || ![null, "withdrawn"].includes(encounter.outcome)) return false;
+    encounter.outcome = null;
     beginBattle(game, {
-      name: event.enemy,
+      name: encounter.enemy,
+      encounterId: encounter.encounterId,
       from: game.previousPoint,
       intent: game.region === "quarry" ? "attack" : event.openingIntent
     });
@@ -163,6 +157,7 @@
   function hideFromGuards(game, random = Math.random) {
     if (game.expedition?.guards !== "approaching") return false;
     const roll = random();
+    if (roll < 0.65) finishEncounter(game, ensureSpecial(game.expedition, "roadGuards"), "bypassed");
     if (roll < 0.5) {
       game.expedition.guards = null;
       game.lastResult = "Вы спрятались. Стражники прошли мимо.";
@@ -177,8 +172,10 @@
 
   function fightGuards(game) {
     if (!guardsBlocking(game)) return false;
+    const encounter = ensureSpecial(game.expedition, "roadGuards");
+    if (encounter.outcome !== null) return false;
     const started = beginBattle(game, {
-      name: ROAD_GUARDS, intent: game.region === "quarry" ? "attack" : "guard", roadGuards: true
+      encounterId: encounter.encounterId, name: encounter.enemy, intent: game.region === "quarry" ? "attack" : "guard", roadGuards: true
     });
     if (!started) return false;
     game.expedition.guards = null;
@@ -195,6 +192,7 @@
   function bribeGuards(game) {
     const { allowed, cost } = bribeActionStatus(game);
     if (!allowed) return false;
+    if (!finishEncounter(game, ensureSpecial(game.expedition, "roadGuards"), "bypassed")) return false;
     const carried = Math.min(game.cargo, cost);
     game.cargo -= carried;
     game.metal -= cost - carried;
@@ -208,6 +206,8 @@
 
   function detourGuards(game) {
     if ((!guardsBlocking(game) && !game.battle?.roadGuards) || !canDetourGuards(game)) return false;
+    const encounter = ensureSpecial(game.expedition, "roadGuards");
+    if (!finishEncounter(game, encounter, "bypassed")) return false;
     game.light -= GUARD_DETOUR_LIGHT;
     game.expedition.guards = null;
     endBattle(game);

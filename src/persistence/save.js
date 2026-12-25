@@ -8,8 +8,8 @@
   const { ENEMY_INTENTS, ENEMY_HEALTH } = require("../combat/rules.js");
   const { MAX_HEALTH, BASE_LIGHT, UPGRADED_LIGHT, MAX_STAMINA, createGameState } = require("../core/state.js");
   const { EXPEDITION_EVENTS, ROAD_GUARDS, eventAt } = require("../expedition/events.js");
-  const { createExpedition } = require("../expedition/expedition.js");
-  const { crateQuestActive } = require("../expedition/loot.js");
+  const { migrateSlot, SAVE_VERSION } = require("./migrations.js");
+  const { restoreEncounters, encounterKey, copyEncounter, validEncounter } = require("../expedition/encounters.js");
   const { BRIDGE_PATROL_NAME } = require("../expedition/movement.js");
   const { regions, prologue } = require("../map/data.js");
   const { isRegionalDestination, SETTLEMENTS } = require("../settlements/model.js");
@@ -32,9 +32,11 @@
       ...source,
       explored: [...source.explored],
       resolved: [...source.resolved],
+      lastEncounter: copyEncounter(source.lastEncounter),
       expedition: source.expedition && {
         ...source.expedition,
         events: { ...source.expedition.events },
+        encounters: Object.fromEntries(Object.entries(source.expedition.encounters).map(([key, value]) => [key, copyEncounter(value)])),
         visited: [...source.expedition.visited]
       },
       battle: source.battle && { ...source.battle }
@@ -90,24 +92,24 @@
     const savedResult = snapshot.lastResult ?? (Array.isArray(snapshot.journal) ? snapshot.journal[0] : "");
     game.lastResult = typeof savedResult === "string" ? savedResult : "";
 
+    if (game.lastEncounter != null && (!validEncounter(game.lastEncounter, game.lastEncounter.type) ||
+        game.lastEncounter.outcome === null)) return null;
+    game.lastEncounter = copyEncounter(game.lastEncounter);
     if (game.view === "region") {
-      if (game.expedition == null) {
-        if (game.crateLocation === "warehouse" && !crateQuestActive(game)) game.crateLocation = null;
-        game.expedition = createExpedition(game, true);
-      } else {
-        if (!isRecord(game.expedition)) return null;
-        const { events, visited, seenEvent, returnChecked, guards, acknowledgedGuards, acknowledgedCache } = game.expedition;
-        if (!isRecord(events) ||
-            !Object.entries(events).every(([point, id]) => hasId(map.points, point) && hasId(EXPEDITION_EVENTS, id)) ||
-            !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => hasId(map.points, point)) ||
-            typeof seenEvent !== "boolean" || typeof returnChecked !== "boolean" ||
-            ![null, "approaching", "noticed"].includes(guards) || (guards && (!returnChecked || game.battle))) return null;
-        game.expedition = {
-          events: { ...events }, visited: [...new Set(visited)], seenEvent, returnChecked, guards,
-          acknowledgedGuards: acknowledgedGuards === guards ? guards : null,
-          acknowledgedCache: acknowledgedCache === true
-        };
-      }
+      if (!isRecord(game.expedition)) return null;
+      const { events, visited, seenEvent, returnChecked, guards, acknowledgedGuards, acknowledgedCache } = game.expedition;
+      if (!isRecord(events) ||
+          !Object.entries(events).every(([point, id]) => hasId(map.points, point) && hasId(EXPEDITION_EVENTS, id)) ||
+          !Array.isArray(visited) || !visited.includes(game.point) || !visited.every(point => hasId(map.points, point)) ||
+          typeof seenEvent !== "boolean" || typeof returnChecked !== "boolean" ||
+          ![null, "approaching", "noticed"].includes(guards) || (guards && (!returnChecked || game.battle))) return null;
+      const encounters = restoreEncounters(game.expedition, game.resolved);
+      if (!encounters) return null;
+      game.expedition = {
+        id: game.expedition.id, encounters, events: { ...events }, visited: [...new Set(visited)], seenEvent, returnChecked, guards,
+        acknowledgedGuards: acknowledgedGuards === guards ? guards : null,
+        acknowledgedCache: acknowledgedCache === true
+      };
     } else {
       game.expedition = null;
     }
@@ -130,9 +132,13 @@
       battle = { name: BRIDGE_PATROL_NAME, health, intent, crossing, swordStrikes };
     } else {
       const enemy = eventAt(game, game.point)?.enemy;
-      if (!enemy || !hasId(map.points, from)) return null;
+      if (!enemy || !hasId(map.points, from) || !game.explored.has(game.point)) return null;
       battle = { name: enemy, health, intent, from, swordStrikes };
     }
+    const encounter = game.expedition.encounters[encounterKey(game, game.battle)];
+    if (!encounter || encounter.outcome !== null || game.battle.encounterId !== encounter.encounterId ||
+        encounter.enemy !== battle.name || game.battle.name !== battle.name) return null;
+    battle.encounterId = encounter.encounterId;
     setBattleState(game, battle, snapshot.battle);
     return game;
   }
@@ -147,6 +153,9 @@
     }
     if (!isRecord(save)) return unreadable;
 
+    const migration = migrateSlot(save, { raw: serialized });
+    if (migration.error) return { slot: null, recovery: migration.error, blocked: true };
+    save = migration.slot;
     const game = restoreGame(save.current);
     const checkpointGame = isRecord(save.checkpoint) ? restoreGame(save.checkpoint.game) : null;
     if (!game && !checkpointGame) return unreadable;
@@ -160,8 +169,9 @@
     else if (save.checkpoint != null && !checkpoint) recovery = "checkpoint-unreadable";
 
     return {
-      slot: { current: game ? snapshotGame(game) : checkpoint.game, checkpoint },
-      recovery
+      slot: { saveVersion: SAVE_VERSION, current: snapshotGame(game ?? checkpointGame), checkpoint },
+      recovery,
+      migrated: migration.migrated
     };
   }
 

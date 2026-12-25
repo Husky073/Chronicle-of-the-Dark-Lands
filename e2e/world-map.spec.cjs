@@ -100,6 +100,8 @@ test("world map remains unavailable in a quarry battle and before acknowledging 
   game.explored.add(game.point);
   game.crateLocation = null;
   game.expedition.events[game.point] = "cache";
+  const { prepareEncounters } = require("../src/expedition/encounters.js");
+  prepareEncounters(game.expedition, () => 0.2);
   await seedSlots(page, { player: JSON.stringify({ current: snapshotGame(game), checkpoint: null }) });
   await page.goto("/");
   await expect(page.locator("#expedition-event-dialog")).toBeVisible();

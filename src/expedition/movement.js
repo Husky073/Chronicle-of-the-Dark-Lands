@@ -4,6 +4,7 @@
 })((require, module) => {
   "use strict";
 
+  const { ensureSpecial, BRIDGE_PATROL, BRIDGE_PATROL_NAME } = require("./encounters.js");
   const { beginBattle } = require("../combat/battle.js");
   const { expeditionDecisionRequired, checkReturnEncounter } = require("./events.js");
   const { carriedMetal, CRATE_TRAVEL_LIGHT, carryingCrate } = require("./loot.js");
@@ -11,8 +12,6 @@
   const { currentMap } = require("../map/data.js");
   const { mapLinks, findMapRoute } = require("../map/routes.js");
 
-  const BRIDGE_PATROL = "bridgePatrol";
-  const BRIDGE_PATROL_NAME = "Патруль у моста";
   const OIL_LIGHT = 2;
 
   function hookEquipped(game) {
@@ -55,7 +54,10 @@
     const edge = links(game, game.point, map).find(path => path.to === to);
     if (!edge || game.light < edge.light || routeBlocked(game, edge.kind)) return false;
     if (isLoadedBridgeReturn(game, edge) && bridgePatrolWaiting(game)) {
-      beginBattle(game, { name: BRIDGE_PATROL_NAME, intent: "guard", crossing: to });
+      const patrol = ensureSpecial(game.expedition, BRIDGE_PATROL);
+      if (![null, "withdrawn"].includes(patrol.outcome)) return false;
+      patrol.outcome = null;
+      beginBattle(game, { name: patrol.enemy, encounterId: patrol.encounterId, intent: "guard", crossing: to });
       game.expedition.seenEvent = true;
       game.lastResult = "Патруль преградил обратный путь с добычей. Свет за переход спишется после боя.";
       return;

@@ -9,11 +9,14 @@
   const progressUI = Object.fromEntries([
     "progress-button", "progress-dialog", "progress-close", "mode-player", "mode-developer",
     "save-status", "checkpoint-form", "checkpoint-select", "checkpoint-load", "developer-form",
-    "progress-reset", "save-notice", "save-notice-message", "save-reload"
+    "progress-reset", "save-notice", "save-notice-message", "save-reload", "save-retry"
   ].map(id => [id, document.getElementById(id)]));
 
   const EDITABLE_RESOURCES = ["metal", "cargo", "health", "light", "stamina"];
   const PROGRESS_WARNINGS = {
+    "save-too-new": "Сохранение создано более новой версией. Обновите игру, чтобы продолжить. Запись этого режима заблокирована.",
+    "invalid-save-version": "Версия сохранения некорректна. Запись этого режима заблокирована.",
+    "migration-failed": "Не удалось преобразовать сохранение. Запись этого режима заблокирована.",
     "storage-blocked": "Браузер заблокировал сохранения. Прогресс доступен в этой вкладке.",
     "save-unreadable": "Сохранение этого режима повреждено. Начато новое прохождение.",
     "checkpoint-recovered": "Текущее сохранение повреждено. Игра продолжена с последней контрольной точки.",
@@ -42,6 +45,7 @@
     const message = PROGRESS_WARNINGS[warning];
     progressUI["save-notice"].hidden = !message;
     progressUI["save-reload"].hidden = warning !== "save-conflict";
+    progressUI["save-retry"].hidden = !["storage-blocked", "save-unavailable"].includes(warning);
     const label = mode === "developer" ? "Разработчик" : "Игрок";
     const detail = reloadFailed ? " Не удалось загрузить актуальное прохождение." : "";
     const text = message ? `${label}. ${message}${detail}` : "";
@@ -49,26 +53,29 @@
     if (status.textContent !== text) status.textContent = text;
   }
 
-  function bindSaveNotice(reload) {
+  function bindSaveNotice(reload, retry) {
+    progressUI["save-retry"].addEventListener("click", retry);
     progressUI["save-reload"].addEventListener("click", () => {
       if (window.confirm("Загрузить актуальное прохождение? Несохранённые действия в этой вкладке будут потеряны.")) reload();
     });
   }
 
-  function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, warning }) {
-    const developer = mode === "developer";
+  function renderProgressDialog({ mode, checkpointLabel, checkpoints, game, healthMin, warning, blocked }) {
+    const developer = mode === "developer" && !blocked;
+    progressUI["checkpoint-form"].hidden = !developer;
+    progressUI["progress-reset"].disabled = blocked;
     progressUI["mode-player"].setAttribute("aria-pressed", !developer);
-    progressUI["mode-developer"].setAttribute("aria-pressed", developer);
+    progressUI["mode-developer"].setAttribute("aria-pressed", mode === "developer");
 
     const select = progressUI["checkpoint-select"];
     const options = [];
-    if (checkpointLabel !== undefined) {
+    if (developer && checkpointLabel !== undefined) {
       options.push(new Option(checkpointLabel, "latest"));
     }
     if (developer) {
       for (const [key, label] of Object.entries(checkpoints)) options.push(new Option(label, key));
     }
-    select.replaceChildren(...(options.length ? options : [new Option("Появится после завершения пролога", "")]));
+    select.replaceChildren(...options);
     select.disabled = !options.length;
     progressUI["checkpoint-load"].disabled = !options.length;
 
@@ -97,9 +104,7 @@
     progressUI["checkpoint-form"].addEventListener("submit", event => {
       event.preventDefault();
       const key = progressUI["checkpoint-select"].value;
-      if (!key) return;
-      if (key === "latest" && readMode() === "player" &&
-          !window.confirm("Вернуться к последней контрольной точке? Прогресс после неё будет сброшен.")) return;
+      if (!key || readMode() !== "developer") return;
       if (loadCheckpoint(key)) dialog.close();
     });
     progressUI["developer-form"].addEventListener("submit", event => {

@@ -13,7 +13,7 @@ ChronicleModules.start(require => {
     canDetourGuards, GUARD_DETOUR_LIGHT, ROAD_GUARDS, pendingExpeditionEvent, guardsBlocking,
     cacheAwaitingChoice, expeditionMarker, expeditionDecisionRequired
   } = require("./src/expedition/events.js");
-  const { canDepart, canReturnToHub } = require("./src/expedition/expedition.js");
+  const { canDepart, canReturnToHub, retreatRoute } = require("./src/expedition/expedition.js");
   const {
     CRATE_METAL, CRATE_TRAVEL_LIGHT, expeditionLoot, CRATE_PICKUP_LIGHT, crateQuestActive,
     carryingCrate, carriedMetal, collectActionStatus
@@ -61,6 +61,7 @@ ChronicleModules.start(require => {
   const gameSession = createGameSession();
   const uiState = createUIState();
   const progress = createProgressSession(createProgressStorage());
+  let pendingReveal = false;
 
   function currentHub(region = gameSession.run.region) {
     return hubForRegion(region);
@@ -277,8 +278,10 @@ ChronicleModules.start(require => {
   }
 
   function battleViewOptions() {
+    const { run } = gameSession;
+    const { edge, reason } = run.battle.roadGuards || run.battle.crossing ? {} : retreatRoute(run);
     return {
-      retreat: links(gameSession.run, gameSession.run.point).find(edge => edge.to === gameSession.run.battle.from),
+      retreat: edge, retreatReason: reason,
       guardDetour: { light: GUARD_DETOUR_LIGHT, allowed: canDetourGuards(gameSession.run) }
     };
   }
@@ -477,6 +480,12 @@ ChronicleModules.start(require => {
 
   function render(options) {
     const { run: state } = gameSession;
+    document.querySelector("main").hidden = progress.blocked;
+    document.querySelector(".game-nav").hidden = progress.blocked;
+    elements.hud.hidden = progress.blocked;
+    renderProgressButton(progress.mode);
+    renderSaveNotice(progress);
+    if (progress.blocked || pendingReveal) return;
     updateUIForRun(uiState, state, options);
     renderNavigation(elements, state, currentHub(), uiState, canReturnToHub(state));
     renderHud(elements.hud, state, { lightLow: isLightLow(), carried: carriedMetal(state) });
@@ -485,8 +494,6 @@ ChronicleModules.start(require => {
     renderDetails();
     renderObjective(elements.objective, describeObjective(state));
     renderQuestJournal();
-    renderProgressButton(progress.mode);
-    renderSaveNotice(progress);
     const latest = pendingExpeditionEvent(state) ? "" : [state.lastResult, combatAnnouncement(state)].filter(Boolean).join(" ");
     if (elements.announcement.textContent !== latest) elements.announcement.textContent = latest;
     renderExpeditionEvent();
@@ -522,7 +529,7 @@ ChronicleModules.start(require => {
 
   async function performAction(type, value) {
     const { run: state } = gameSession;
-    if (uiState.quarryAnimationPlaying) return false;
+    if (uiState.quarryAnimationPlaying || progress.blocked || pendingReveal) return false;
     if (type === "worldMap") {
       if (state.view === "prologue" || isQuarryBattle(state) || pendingExpeditionEvent(state)) return false;
       render({ showWorldMap: true });
@@ -538,7 +545,14 @@ ChronicleModules.start(require => {
     const result = executeCommand(state, { type, value });
     if (!result.ok) return false;
     if (result.nextRun) gameSession.replaceRun(result.nextRun);
-    progress.save(gameSession.run, result.captureCamp ?? true);
+    const written = progress.save(gameSession.run, result.captureCamp ?? true);
+    if (!written) {
+      renderSaveNotice(progress);
+      // Keep the last visible scene until a newly determined result is safely stored.
+      pendingReveal = ["enter", "searchCache", "hideFromGuards"].includes(type) ||
+        Boolean(pendingExpeditionEvent(gameSession.run));
+      if (pendingReveal) return false;
+    }
     if (result.quarryStrike) await playQuarryStrike(elements, uiState, result.parry);
     if (result.closedHubSection) {
       renderClosedHubSection();
@@ -551,7 +565,7 @@ ChronicleModules.start(require => {
   }
 
   function renderExpeditionEvent() {
-    const stage = pendingExpeditionEvent(gameSession.run);
+    const stage = pendingReveal ? null : pendingExpeditionEvent(gameSession.run);
     renderExpeditionDialog(elements, stage, EXPEDITION_NOTICES[stage]);
   }
 
@@ -571,18 +585,20 @@ ChronicleModules.start(require => {
     const game = gameSession.run;
     renderProgressDialog({
       mode: progress.mode, checkpointLabel: progress.checkpointLabel, checkpoints: DEVELOPER_CHECKPOINTS,
-      game, healthMin: currentMap(game) ? 1 : 0, warning: progress.warning
+      game, healthMin: currentMap(game) ? 1 : 0, warning: progress.warning, blocked: progress.blocked
     });
   }
 
   function showProgressRun(game) {
     if (!game) return false;
+    pendingReveal = false;
     gameSession.replaceRun(game);
     render();
     return true;
   }
 
   function applyDeveloperValues(values) {
+    if (progress.blocked || pendingReveal) return;
     const game = gameSession.run;
     const result = validateDeveloperResources(game, values);
     if (!result.ok) {
@@ -616,19 +632,27 @@ ChronicleModules.start(require => {
 
   bindSaveNotice(() => {
     if (!showProgressRun(progress.reloadActive())) renderSaveNotice(progress);
+  }, () => {
+    if (progress.retrySave()) {
+      pendingReveal = false;
+      render();
+    } else renderSaveNotice(progress);
   });
   bindProgressControls({
     openMenu: openProgressMenu,
     readMode: () => progress.mode,
     switchMode: mode => {
-      if (showProgressRun(progress.switchMode(mode, gameSession.run))) openProgressMenu();
+      const reason = progress.blockedWarning(mode);
+      if (reason) updateSaveStatus(reason);
+      else if (showProgressRun(progress.switchMode(mode, gameSession.run))) openProgressMenu();
     },
-    loadCheckpoint: key => showProgressRun(progress.loadCheckpoint(key)),
+    loadCheckpoint: key => !pendingReveal && showProgressRun(progress.loadCheckpoint(key)),
     applyValues: applyDeveloperValues,
     restart: () => showProgressRun(progress.restart())
   });
 
-  gameSession.replaceRun(progress.restoreRun());
+  const savedRun = progress.restoreRun();
+  if (savedRun) gameSession.replaceRun(savedRun);
   new ResizeObserver(drawCurrentMapRoutes).observe(elements["map-plot"]);
   render();
 });

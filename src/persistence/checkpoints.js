@@ -21,6 +21,20 @@
     return { label: hubForRegion(snapshot.region).title, game: snapshot };
   }
 
+  function checkpointAfterAction(previous, current, captureCamp) {
+    if (current.view === "camp" && (captureCamp || previous.view === "region")) {
+      return campCheckpoint(globalThis.structuredClone(current));
+    }
+    if (current.view !== "region") return null;
+    let label;
+    if (previous.expedition?.id !== current.expedition.id) label = "Начало вылазки";
+    else if (!previous.battle && current.battle) label = "Перед боем";
+    else if (previous.battle && !current.battle) label = "После боя";
+    else if (previous.expedition.events[previous.point] === "cache" &&
+        !previous.resolved.includes(previous.point) && current.resolved.includes(previous.point)) label = "После тайника";
+    return label ? { label, game: globalThis.structuredClone(current) } : null;
+  }
+
   function describeCheckpointLabel(checkpoint) {
     return checkpoint?.label === "Последний лагерь" ? hubForRegion(checkpoint.game.region).title : checkpoint?.label;
   }
@@ -49,5 +63,5 @@
     return checkpoints[key];
   }
 
-  module.exports = { DEVELOPER_CHECKPOINTS, campCheckpoint, describeCheckpointLabel, makeDeveloperCheckpoint };
+  module.exports = { DEVELOPER_CHECKPOINTS, campCheckpoint, checkpointAfterAction, describeCheckpointLabel, makeDeveloperCheckpoint };
 });

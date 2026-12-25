@@ -18,6 +18,7 @@
   <script src="src/settlements/model.js" defer></script>
   <script src="src/settlements/services.js" defer></script>
   <script src="src/settlements/view.js" defer></script>
+  <script src="src/expedition/encounters.js" defer></script>
   <script src="src/expedition/expedition.js" defer></script>
   <script src="src/expedition/outcome.js" defer></script>
   <script src="src/expedition/movement.js" defer></script>
@@ -26,6 +27,8 @@
   <script src="src/core/commands.js" defer></script>
   <script src="src/quests/model.js" defer></script>
   <script src="src/quests/hints.js" defer></script>
+  <script src="src/persistence/migrations/v0-to-v1.js" defer></script>
+  <script src="src/persistence/migrations.js" defer></script>
   <script src="src/persistence/save.js" defer></script>
   <script src="src/persistence/storage.js" defer></script>
   <script src="src/persistence/checkpoints.js" defer></script>
@@ -66,6 +69,7 @@
       </div>
       <div class="save-notice" id="save-notice" hidden>
         <p id="save-notice-message" role="status"></p>
+        <button class="action" id="save-retry" type="button" hidden>Повторить сохранение</button>
         <button class="action" id="save-reload" type="button" hidden>Загрузить актуальное прохождение</button>
       </div>
     </header>
@@ -256,7 +260,7 @@
     </div>
     <p class="save-status" id="save-status" role="status"></p>
 
-    <form class="progress-checkpoint" id="checkpoint-form">
+    <form class="progress-checkpoint" id="checkpoint-form" hidden>
       <label for="checkpoint-select">Контрольная точка</label>
       <div class="checkpoint-controls">
         <select id="checkpoint-select" name="checkpoint"></select>

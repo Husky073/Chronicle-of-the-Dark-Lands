@@ -56,20 +56,21 @@ test("TECH-01 collection admits the last unit of light and applies the existing 
 
 test("TECH-01 cache costs one light after acknowledgment and skipping costs nothing", () => {
   for (const light of [1, 2]) {
-    const game = forestAction("cache", { light });
+    let rolls = 0;
+    const random = () => { rolls++; return 0.2; };
+    const game = forestAction("cache", { light }, random);
+    assert.equal(rolls, 1);
     inspectStatus(game, () => cacheActionStatus(game, true), false, 1);
     game.expedition.acknowledgedCache = true;
     const before = inspectStatus(game, () => cacheActionStatus(game, true), light === 2, 1);
-    let rolls = 0;
-    const random = () => { rolls++; return 0.2; };
     const result = resolveCache(game, true, random);
-    assert.equal(rolls, light === 2 ? 1 : 0);
+    assert.equal(rolls, 1);
     if (light === 1) {
       assert.equal(result, false);
       assert.deepEqual(snapshotGame(game), before);
       inspectStatus(game, () => cacheActionStatus(game, false), true, 0);
       resolveCache(game, false, random);
-      assert.equal(rolls, 0);
+      assert.equal(rolls, 1);
       assert.equal(game.light, 1);
       assert.equal(game.cargo, 0);
     } else {
