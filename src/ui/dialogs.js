@@ -64,7 +64,7 @@
     const developer = mode === "developer" && !blocked;
     progressUI["checkpoint-form"].hidden = !developer;
     progressUI["progress-reset"].disabled = blocked;
-    progressUI["mode-player"].setAttribute("aria-pressed", !developer);
+    progressUI["mode-player"].setAttribute("aria-pressed", mode === "player");
     progressUI["mode-developer"].setAttribute("aria-pressed", mode === "developer");
 
     const select = progressUI["checkpoint-select"];
